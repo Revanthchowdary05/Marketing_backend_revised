@@ -53,5 +53,13 @@
 - **Alternatives:** Re-evaluating segment rules dynamically during delivery or pessimistic table-wide locks.
 - **Trade-off:** Snapshot materialization adds upfront rows at launch time, in exchange for immutable audience semantics and crash-safe queuing.
 
+## 7. Table-Backed Queue, At-Least-Once Delivery & Crash Recovery
+
+- **Context:** Multiple workers must claim messages without duplicates and survive mid-batch crashes.
+- **Choice:** Use `messages` as a table-backed queue claimed atomically inside `BEGIN IMMEDIATE` via `UPDATE ... WHERE id IN (SELECT ... LIMIT :batch) RETURNING ...`. Deliver with **at-least-once** semantics paired with `UNIQUE(campaign_id, customer_id)` and deterministic provider `idempotency_key` (`msg:<id>`). The scheduler resets stale `sending` rows whose `locked_at` exceeds `STALE_LOCK_SECONDS`.
+- **Alternatives:** External broker (RabbitMQ/Redis) or claiming exactly-once delivery.
+- **Trade-off:** True exactly-once across an external provider boundary is impossible if a worker crashes after the provider accepts a call but before SQLite commits `sent`. At-least-once + provider idempotency keys yields effectively-once behavior with zero extra infrastructure.
+
+
 
 

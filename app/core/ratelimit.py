@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 import time
 
@@ -53,3 +54,16 @@ class AsyncTokenBucket:
                     return
                 wait = (1 - self.tokens) / self.rate if self.rate else 0.05
             time.sleep(max(wait, 0.001))
+
+    async def acquire_async(self) -> None:
+        while True:
+            wait = 0.0
+            with self._lock:
+                now = time.monotonic()
+                self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
+                self.updated = now
+                if self.tokens >= 1:
+                    self.tokens -= 1
+                    return
+                wait = (1 - self.tokens) / self.rate if self.rate else 0.05
+            await asyncio.sleep(max(wait, 0.001))

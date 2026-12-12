@@ -418,6 +418,46 @@
         }
       }
     },
+    "/messages": {
+      "get": {
+        "summary": "GET /messages",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/messages/{message_id}": {
+      "get": {
+        "summary": "GET /messages/{message_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/messages/{message_id}/retry": {
+      "post": {
+        "summary": "POST /messages/{message_id}/retry",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/messages/{message_id}/cancel": {
+      "post": {
+        "summary": "POST /messages/{message_id}/cancel",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

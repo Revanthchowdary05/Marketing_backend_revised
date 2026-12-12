@@ -9,6 +9,7 @@ from app.api.auth import register_auth_routes
 from app.api.campaigns import register_campaign_routes
 from app.api.customers import register_customer_routes
 from app.api.jobs import register_job_routes
+from app.api.messages import register_message_routes
 from app.api.segments import register_segment_routes
 from app.api.templates import register_template_routes
 from app.core.config import Settings
@@ -19,6 +20,7 @@ from app.services.auth import AuthService
 from app.services.campaigns import CampaignService
 from app.services.customers import CustomerService
 from app.services.jobs import JobService
+from app.services.messages import MessageService
 from app.services.segments import SegmentService
 from app.services.templates import TemplateService
 
@@ -52,6 +54,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     templates = TemplateService(db, customers)
     jobs = JobService(db, settings)
     campaigns = CampaignService(db)
+    messages = MessageService(db)
     router = Router()
 
     def health(_request: Request) -> Response:
@@ -82,6 +85,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     register_template_routes(router, templates)
     register_job_routes(router, jobs)
     register_campaign_routes(router, campaigns)
+    register_message_routes(router, messages)
     register_customer_routes(router, customers, auth=True)
 
     def authenticate(request: Request) -> dict[str, Any] | None:
