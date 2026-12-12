@@ -458,6 +458,166 @@
         }
       }
     },
+    "/tasks": {
+      "post": {
+        "summary": "POST /tasks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /tasks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/workload": {
+      "get": {
+        "summary": "GET /tasks/workload",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}": {
+      "get": {
+        "summary": "GET /tasks/{task_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /tasks/{task_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /tasks/{task_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}/dependencies": {
+      "post": {
+        "summary": "POST /tasks/{task_id}/dependencies",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}/dependencies/{depends_on_id}": {
+      "delete": {
+        "summary": "DELETE /tasks/{task_id}/dependencies/{depends_on_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}/comments": {
+      "post": {
+        "summary": "POST /tasks/{task_id}/comments",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /tasks/{task_id}/comments",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}/activity": {
+      "get": {
+        "summary": "GET /tasks/{task_id}/activity",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/task-templates": {
+      "post": {
+        "summary": "POST /task-templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /task-templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/task-templates/{template_id}": {
+      "get": {
+        "summary": "GET /task-templates/{template_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/task-templates/{template_id}/instantiate": {
+      "post": {
+        "summary": "POST /task-templates/{template_id}/instantiate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "summary": "GET /notifications",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/notifications/{notification_id}/read": {
+      "post": {
+        "summary": "POST /notifications/{notification_id}/read",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

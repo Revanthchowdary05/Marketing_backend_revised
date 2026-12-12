@@ -60,6 +60,14 @@
 - **Alternatives:** External broker (RabbitMQ/Redis) or claiming exactly-once delivery.
 - **Trade-off:** True exactly-once across an external provider boundary is impossible if a worker crashes after the provider accepts a call but before SQLite commits `sent`. At-least-once + provider idempotency keys yields effectively-once behavior with zero extra infrastructure.
 
+## 8. Task Dependency DAG, Append-Only Activity & Idempotent Overdue Alerts
+
+- **Context:** Marketing tasks can depend on other tasks, require an audit trail, and trigger overdue notifications from periodic scheduler runs.
+- **Choice:** Detect cycles via DFS before inserting edges (`409 Conflict`) and block transitioning to `done` while dependencies remain incomplete. Record changes in append-only `task_activity`. Enforce idempotent overdue alerts via `UNIQUE(task_id, kind, ref)` with `INSERT OR IGNORE` in `notifications`.
+- **Alternatives:** Relying on application-level checks before inserting notifications.
+- **Trade-off:** DB-level uniqueness guarantees zero duplicate alerts even if two scheduler ticks overlap.
+
+
 
 
 
