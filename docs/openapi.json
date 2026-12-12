@@ -152,6 +152,176 @@
         }
       }
     },
+    "/segments": {
+      "post": {
+        "summary": "POST /segments",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /segments",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/segments/{segment_id}": {
+      "get": {
+        "summary": "GET /segments/{segment_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /segments/{segment_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /segments/{segment_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/segments/{segment_id}/members": {
+      "get": {
+        "summary": "GET /segments/{segment_id}/members",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/segments/{segment_id}/export": {
+      "get": {
+        "summary": "GET /segments/{segment_id}/export",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/customers/export": {
+      "get": {
+        "summary": "GET /customers/export",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/templates": {
+      "post": {
+        "summary": "POST /templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/templates/{template_id}": {
+      "get": {
+        "summary": "GET /templates/{template_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /templates/{template_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/templates/{template_id}/versions": {
+      "get": {
+        "summary": "GET /templates/{template_id}/versions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/templates/{template_id}/preview": {
+      "post": {
+        "summary": "POST /templates/{template_id}/preview",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/customers/import": {
+      "post": {
+        "summary": "POST /customers/import",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/jobs/imports": {
+      "get": {
+        "summary": "GET /jobs/imports",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/jobs/imports/{job_id}": {
+      "get": {
+        "summary": "GET /jobs/imports/{job_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/jobs/imports/{job_id}/errors": {
+      "get": {
+        "summary": "GET /jobs/imports/{job_id}/errors",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

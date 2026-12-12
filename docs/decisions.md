@@ -39,3 +39,11 @@
 - **Alternatives:** SQLite triggers or HTTP middleware for audit logs; shared DB counter table for rate limiting.
 - **Trade-off:** Service-layer audits are explicit, testable, and guaranteed atomic with the business change (though developers must remember to invoke `_after_write` — covered by tests). Process-local token buckets avoid extra DB writes on failed logins; scaling to multiple API processes would require a shared counter table or Redis.
 
+## 5. Whitelisted Segment Rule Compiler & Safe Template Rendering
+
+- **Context:** Segment filter rules must support nested `AND`/`OR` logic and custom JSON attributes without SQL injection, and templates must render customer variables without executing arbitrary code.
+- **Choice:** Compile segment rule trees via strict field/operator whitelists and `?`-bound parameters (including JSON path `'$.<key>'`) in `app/segments/compiler.py`. Render `{{var}}` placeholders via regex substitution in `app/services/templates.py`; missing variables default to `""` (and are reported in `missing_variables`), while `strict=True` rejects missing variables with HTTP 422.
+- **Alternatives:** String-interpolated SQL or Jinja2.
+- **Trade-off:** Zero SQL injection or SSTI surface and no external dependencies, while limiting segment expressions to the whitelisted operators.
+
+

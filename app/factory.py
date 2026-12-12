@@ -7,12 +7,18 @@ from typing import Any
 
 from app.api.auth import register_auth_routes
 from app.api.customers import register_customer_routes
+from app.api.jobs import register_job_routes
+from app.api.segments import register_segment_routes
+from app.api.templates import register_template_routes
 from app.core.config import Settings
 from app.core.http import AppServer, Request, Response, Router
 from app.db.connection import Database
 from app.db.migrate import migrate
 from app.services.auth import AuthService
 from app.services.customers import CustomerService
+from app.services.jobs import JobService
+from app.services.segments import SegmentService
+from app.services.templates import TemplateService
 
 
 def build_openapi(router: Router) -> dict[str, Any]:
@@ -40,6 +46,9 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     migrate(db, settings.root_dir)
     auth_service = AuthService(db, settings)
     customers = CustomerService(db)
+    segments = SegmentService(db)
+    templates = TemplateService(db, customers)
+    jobs = JobService(db, settings)
     router = Router()
 
     def health(_request: Request) -> Response:
@@ -66,6 +75,9 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     router.add("GET", "/openapi.json", openapi, auth=False)
     router.add("GET", "/docs", docs, auth=False)
     register_auth_routes(router, auth_service, settings)
+    register_segment_routes(router, segments)
+    register_template_routes(router, templates)
+    register_job_routes(router, jobs)
     register_customer_routes(router, customers, auth=True)
 
     def authenticate(request: Request) -> dict[str, Any] | None:
