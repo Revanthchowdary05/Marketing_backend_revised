@@ -704,6 +704,104 @@
         }
       }
     },
+    "/ready": {
+      "get": {
+        "summary": "GET /ready",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/campaigns/compare": {
+      "get": {
+        "summary": "GET /analytics/campaigns/compare",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/campaigns/{campaign_id}": {
+      "get": {
+        "summary": "GET /analytics/campaigns/{campaign_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/campaigns/{campaign_id}/ab": {
+      "get": {
+        "summary": "GET /analytics/campaigns/{campaign_id}/ab",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/campaigns/{campaign_id}/timeseries": {
+      "get": {
+        "summary": "GET /analytics/campaigns/{campaign_id}/timeseries",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/customers/{customer_id}/engagement": {
+      "get": {
+        "summary": "GET /analytics/customers/{customer_id}/engagement",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/reports": {
+      "post": {
+        "summary": "POST /analytics/reports",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /analytics/reports",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/reports/{report_id}": {
+      "get": {
+        "summary": "GET /analytics/reports/{report_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/analytics/reports/{report_id}/download": {
+      "get": {
+        "summary": "GET /analytics/reports/{report_id}/download",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import multiprocessing
 import signal
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from app.core.config import Settings, load_settings
 from app.core.ids import new_id
@@ -27,7 +29,8 @@ async def run_worker_loop(
 ) -> None:
     wid = worker_id or f"worker-{new_id()[:8]}"
     token = request_id_var.set(wid)
-    scheduler = Scheduler(db, settings, worker_id=wid)
+    pool = ProcessPoolExecutor(max_workers=2, mp_context=multiprocessing.get_context("spawn"))
+    scheduler = Scheduler(db, settings, worker_id=wid, process_pool=pool)
     sender = SendEngine(db, settings, worker_id=wid)
     loop = asyncio.get_running_loop()
     logger.info("worker started id=%s", wid)
@@ -38,6 +41,7 @@ async def run_worker_loop(
             if processed == 0:
                 await asyncio.sleep(poll_interval)
     finally:
+        pool.shutdown(wait=True)
         logger.info("worker stopped id=%s", wid)
         request_id_var.reset(token)
 

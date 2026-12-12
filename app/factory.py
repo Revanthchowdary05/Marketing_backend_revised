@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app.api.analytics import register_analytics_routes
 from app.api.auth import register_auth_routes
 from app.api.automation import register_automation_routes
 from app.api.campaigns import register_campaign_routes
@@ -19,6 +20,7 @@ from app.core.config import Settings
 from app.core.http import AppServer, Request, Response, Router
 from app.db.connection import Database
 from app.db.migrate import migrate
+from app.services.analytics import AnalyticsService
 from app.services.auth import AuthService
 from app.services.automation import AutomationService
 from app.services.campaigns import CampaignService
@@ -64,6 +66,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     tasks = TaskService(db)
     automation = AutomationService(db)
     webhooks = WebhookService(db, settings)
+    analytics = AnalyticsService(db, settings)
     router = Router()
 
     def health(_request: Request) -> Response:
@@ -98,6 +101,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     register_task_routes(router, tasks)
     register_automation_routes(router, automation)
     register_webhook_routes(router, webhooks, settings)
+    register_analytics_routes(router, analytics)
     register_customer_routes(router, customers, auth=True)
 
     def authenticate(request: Request) -> dict[str, Any] | None:

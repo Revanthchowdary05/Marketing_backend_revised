@@ -74,6 +74,14 @@
 - **Alternatives:** Last-write-wins webhook updates or in-memory `asyncio.sleep` tasks.
 - **Trade-off:** Out-of-order events never corrupt state and sequences survive crashes/restarts cleanly.
 
+## 10. ProcessPoolExecutor Analytics, Two-Proportion Z-Test & Readiness Heartbeat
+
+- **Context:** Generating reports over 500,000 messages must not degrade API latency, A/B testing must avoid false winners on tiny samples, and `/ready` must detect dead workers.
+- **Choice:** Offload heavy report generation to `ProcessPoolExecutor` (`app/workers/analytics.py`), passing only primitive DB path/IDs so each child opens its own SQLite connection in WAL mode. Require `MIN_AB_SAMPLE` per variant and `p < 0.05` on a two-proportion z-test before declaring a winner. Record periodic `worker_heartbeats` in the worker scheduler and check freshness in `GET /ready`.
+- **Alternatives:** Computing heavy aggregations inline on API threads or returning raw A/B rate comparisons without statistical testing.
+- **Trade-off:** Child process spawn/connection setup adds fixed overhead per report job, in exchange for isolated GIL-free execution and steady API tail latency.
+
+
 
 
 
