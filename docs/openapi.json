@@ -322,6 +322,102 @@
         }
       }
     },
+    "/campaigns": {
+      "post": {
+        "summary": "POST /campaigns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /campaigns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}": {
+      "get": {
+        "summary": "GET /campaigns/{campaign_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /campaigns/{campaign_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/launch": {
+      "post": {
+        "summary": "POST /campaigns/{campaign_id}/launch",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/pause": {
+      "post": {
+        "summary": "POST /campaigns/{campaign_id}/pause",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/resume": {
+      "post": {
+        "summary": "POST /campaigns/{campaign_id}/resume",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/cancel": {
+      "post": {
+        "summary": "POST /campaigns/{campaign_id}/cancel",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/clone": {
+      "post": {
+        "summary": "POST /campaigns/{campaign_id}/clone",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/campaigns/{campaign_id}/audience": {
+      "get": {
+        "summary": "GET /campaigns/{campaign_id}/audience",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.api.auth import register_auth_routes
+from app.api.campaigns import register_campaign_routes
 from app.api.customers import register_customer_routes
 from app.api.jobs import register_job_routes
 from app.api.segments import register_segment_routes
@@ -15,6 +16,7 @@ from app.core.http import AppServer, Request, Response, Router
 from app.db.connection import Database
 from app.db.migrate import migrate
 from app.services.auth import AuthService
+from app.services.campaigns import CampaignService
 from app.services.customers import CustomerService
 from app.services.jobs import JobService
 from app.services.segments import SegmentService
@@ -49,6 +51,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     segments = SegmentService(db)
     templates = TemplateService(db, customers)
     jobs = JobService(db, settings)
+    campaigns = CampaignService(db)
     router = Router()
 
     def health(_request: Request) -> Response:
@@ -78,6 +81,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     register_segment_routes(router, segments)
     register_template_routes(router, templates)
     register_job_routes(router, jobs)
+    register_campaign_routes(router, campaigns)
     register_customer_routes(router, customers, auth=True)
 
     def authenticate(request: Request) -> dict[str, Any] | None:

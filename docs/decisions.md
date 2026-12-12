@@ -46,4 +46,12 @@
 - **Alternatives:** String-interpolated SQL or Jinja2.
 - **Trade-off:** Zero SQL injection or SSTI surface and no external dependencies, while limiting segment expressions to the whitelisted operators.
 
+## 6. Campaign State Machine, Optimistic Launch Snapshot & Clone Semantics
+
+- **Context:** Campaign launches must snapshot the exact opted-in audience, reject concurrent duplicate launches, and isolate active campaigns from subsequent segment edits.
+- **Choice:** Define legal transitions in `ALLOWED_TRANSITIONS` (`app/services/campaigns.py`), perform launch inside a single `BEGIN IMMEDIATE` transaction with optimistic `version` checking, materialize `campaign_audience` and queued `messages`, and enforce consent via one shared helper (`app/services/consent.py`). `clone()` copies name (`" (copy)"`), channel, budget, variants, and segment links into a fresh `draft` (`version=1`, `parent_id` set) while resetting `scheduled_at`, `launched_at`, audience, and messages.
+- **Alternatives:** Re-evaluating segment rules dynamically during delivery or pessimistic table-wide locks.
+- **Trade-off:** Snapshot materialization adds upfront rows at launch time, in exchange for immutable audience semantics and crash-safe queuing.
+
+
 
