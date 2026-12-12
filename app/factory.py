@@ -1,0 +1,70 @@
+"""Build the HTTP application from settings."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from app.api.customers import register_customer_routes
+from app.core.config import Settings
+from app.core.http import AppServer, Request, Response, Router
+from app.db.connection import Database
+from app.db.migrate import migrate
+from app.services.customers import CustomerService
+
+
+def build_openapi(router: Router) -> dict[str, Any]:
+    paths: dict[str, Any] = {}
+    for route in router.routes:
+        paths.setdefault(route.pattern, {})[route.method.lower()] = {
+            "summary": f"{route.method} {route.pattern}",
+            "responses": {"200": {"description": "OK"}},
+        }
+    return {
+        "openapi": "3.0.3",
+        "info": {
+            "title": "Marketing Operations API",
+            "version": "1.0.0",
+            "description": "API-only marketing operations backend.",
+        },
+        "paths": paths,
+    }
+
+
+def build_app(settings: Settings) -> tuple[AppServer, Database]:
+    Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
+    Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
+    db = Database(settings.database_path)
+    migrate(db, settings.root_dir)
+    customers = CustomerService(db)
+    router = Router()
+
+    def health(_request: Request) -> Response:
+        try:
+            with db.connection() as conn:
+                conn.execute("SELECT 1").fetchone()
+        except Exception:
+            return Response(status=503, body={"status": "down", "database": "error"})
+        return Response(body={"status": "ok", "database": "ok"})
+
+    def openapi(_request: Request) -> Response:
+        return Response(body=build_openapi(router))
+
+    def docs(_request: Request) -> Response:
+        items = "".join(f"<li><code>{route.method}</code> {route.pattern}</li>" for route in router.routes)
+        html = (
+            "<!doctype html><html><head><meta charset='utf-8'><title>Marketing Ops API</title></head>"
+            f"<body><h1>Marketing Ops API</h1><ul>{items}</ul>"
+            "<p><a href='/openapi.json'>openapi.json</a></p></body></html>"
+        )
+        return Response(raw=html.encode("utf-8"), content_type="text/html; charset=utf-8")
+
+    router.add("GET", "/health", health, auth=False)
+    router.add("GET", "/openapi.json", openapi, auth=False)
+    router.add("GET", "/docs", docs, auth=False)
+    register_customer_routes(router, customers, auth=False)
+
+    def authenticate(_request: Request) -> dict[str, Any] | None:
+        return None
+
+    return AppServer(router, authenticate), db

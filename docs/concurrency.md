@@ -1,0 +1,18 @@
+# Concurrency Model
+
+| Workload | Concurrency Model | Why |
+|---|---|---|
+| HTTP API requests | One thread per request (`ThreadingHTTPServer`) | Stdlib HTTP server is blocking/threaded; one SQLite connection is opened per operation and closed immediately. |
+| Sending messages (M5) | `asyncio` + `asyncio.Semaphore` + per-channel `AsyncTokenBucket` | I/O-bound provider calls; semaphore bounds parallel in-flight requests (`SEND_CONCURRENCY`), while token bucket enforces calls/sec per channel (`EMAIL_PER_SECOND`, `SMS_PER_SECOND`, `PUSH_PER_SECOND`). |
+| SQLite inside async worker (M5) | `loop.run_in_executor` | `sqlite3` is synchronous/blocking; running it directly inside `async def` stalls the entire event loop. |
+| Bulk CSV import (M3) | Background `threading.Thread` streaming with `csv` + chunked commits (every 1,000 rows) | Prevents blocking HTTP request threads and keeps memory flat on 50,000+ row uploads. |
+| Heavy analytics & scoring (M8) | `multiprocessing.ProcessPoolExecutor` | CPU-bound aggregations bypass the Python GIL; only IDs are pickled across processes, and each worker opens its own SQLite connection. |
+| Scheduler (M5–M7) | Dedicated loop in worker process | Periodically promotes scheduled campaigns, resets stale `sending` locks, detects overdue tasks, and advances sequence enrollments. |
+
+## SQLite Concurrency Rules
+
+1. One connection per thread/operation; never share a `sqlite3.Connection` across threads.
+2. `PRAGMA journal_mode = WAL` so readers do not block the writer and the writer does not block readers.
+3. `PRAGMA busy_timeout = 5000` to tolerate brief write contention.
+4. `PRAGMA foreign_keys = ON` on every connection.
+5. `BEGIN IMMEDIATE` for all read-then-write sequences so two writers never interleave or upgrade locks mid-transaction.

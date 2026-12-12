@@ -1,0 +1,33 @@
+# Architecture & Design Decisions
+
+## 1. Standard-Library + SQLite Build (Constraint & Substitutions)
+
+- **Context:** The assignment brief mentions FastAPI, SQLAlchemy 2.x, Alembic, and pytest, while the project guide specifies a Python standard-library + SQLite build (`Python 3.11.9`, `sqlite3 3.45.1`). We verified `pip 26.0.1` is available on the host, so the layered design (`api` -> `services` -> `repositories`) intentionally isolates HTTP and SQLite adapters so FastAPI/SQLAlchemy can be swapped in without rewriting service business logic.
+- **Choice:** Implement strictly using the Python 3.11 standard library and SQLite in WAL mode with `busy_timeout = 5000`, `PRAGMA foreign_keys = ON`, and `BEGIN IMMEDIATE` for write transactions.
+- **Substitutions:**
+  - FastAPI -> `http.server.ThreadingHTTPServer` + custom regex `Router`, JSON helpers, and uniform error handler (`app/core/http.py`).
+  - Pydantic -> `dataclasses` + validator functions raising `ValidationError` -> HTTP 422 (`app/schemas/validators.py`).
+  - SQLAlchemy 2.x -> `sqlite3` repository layer with parameterized queries only (`app/repositories/`).
+  - Alembic -> Numbered `.sql` migration runner tracked in `schema_migrations` (`app/db/migrate.py`).
+  - pytest -> `unittest` with a fresh temporary SQLite database per test class (`tests/support.py`).
+  - OpenAPI -> Generated/synced `docs/openapi.json` served at `/openapi.json` plus HTML index at `/docs`.
+  - JWT -> Base64url JSON payload signed with HMAC-SHA256 + expiry (`app/core/security.py`).
+  - bcrypt/argon2 -> `hashlib.scrypt` with per-user 16-byte random salt and `hmac.compare_digest`.
+  - Jinja sandbox -> Safe `{{variable}}` regex substitution with no code execution.
+  - Redis rate limiter -> Process-local `TokenBucketLimiter`; multi-instance deployments would replace this with a shared counter table or Redis.
+  - Postgres `SKIP LOCKED` -> Atomic `UPDATE ... WHERE id IN (SELECT ... LIMIT :batch) RETURNING ...` inside `BEGIN IMMEDIATE` (supported on SQLite 3.45.1 >= 3.35).
+- **Trade-off:** Zero external dependencies and deterministic local execution, at the cost of single-node rate-limit state and single-writer SQLite serialization (mitigated via WAL + short transactions).
+
+## 2. Keyset (Cursor) Pagination for Customer Lists
+
+- **Context:** Offset pagination (`LIMIT/OFFSET`) forces SQLite to scan and discard leading rows, making deep pages (e.g., page 5,000) slow.
+- **Choice:** Keyset pagination encoding `(sort_value, id)` in a base64url cursor (`app/core/ids.py`), paired with partial indexes on `(created_at, id)`, `(email, id)`, and `(last_name, id)` where `deleted_at IS NULL`.
+- **Alternatives:** `LIMIT/OFFSET` or opaque server-side cursor state.
+- **Trade-off:** Constant-time page queries regardless of depth, at the cost of not supporting arbitrary direct page-number jumps.
+
+## 3. Soft Delete & Partial Unique Email Index
+
+- **Context:** Soft-deleted customers must be hidden from normal queries and allow their email address to be re-registered later.
+- **Choice:** `deleted_at` timestamp column with `CREATE UNIQUE INDEX idx_customers_email_active ON customers(email) WHERE deleted_at IS NULL`.
+- **Alternatives:** Moving deleted rows to an archive table or suffixing emails on delete.
+- **Trade-off:** Preserves referential integrity for historical campaigns/messages while freeing live email uniqueness cleanly.
