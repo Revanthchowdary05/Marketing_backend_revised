@@ -67,6 +67,14 @@
 - **Alternatives:** Relying on application-level checks before inserting notifications.
 - **Trade-off:** DB-level uniqueness guarantees zero duplicate alerts even if two scheduler ticks overlap.
 
+## 9. Ranked Webhook State Progression & Persisted Sequences
+
+- **Context:** Provider webhooks can arrive out of order or be retried multiple times, and multi-step sequences must survive worker restarts.
+- **Choice:** Enforce `UNIQUE(event_id)` via `INSERT OR IGNORE` in `message_events`, verify raw bodies with `hmac.compare_digest` (`401` on mismatch), and advance `messages.status` monotonically according to `STATUS_RANK` (`queued < sent < delivered < opened < clicked`), handling `bounced` and `unsubscribed` as terminal flags. Persist sequence state in `sequence_enrollments` (`current_step`, `next_run_at`) rather than long-lived `asyncio` sleeps.
+- **Alternatives:** Last-write-wins webhook updates or in-memory `asyncio.sleep` tasks.
+- **Trade-off:** Out-of-order events never corrupt state and sequences survive crashes/restarts cleanly.
+
+
 
 
 

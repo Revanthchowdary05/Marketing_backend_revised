@@ -618,6 +618,92 @@
         }
       }
     },
+    "/sequences": {
+      "post": {
+        "summary": "POST /sequences",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /sequences",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/sequences/{sequence_id}": {
+      "get": {
+        "summary": "GET /sequences/{sequence_id}",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/sequences/{sequence_id}/enroll": {
+      "post": {
+        "summary": "POST /sequences/{sequence_id}/enroll",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/events": {
+      "post": {
+        "summary": "POST /events",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "summary": "GET /events",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/webhooks/events": {
+      "post": {
+        "summary": "POST /webhooks/events",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/webhooks/simulate": {
+      "post": {
+        "summary": "POST /webhooks/simulate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/messages/{message_id}/events": {
+      "get": {
+        "summary": "GET /messages/{message_id}/events",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/customers": {
       "post": {
         "summary": "POST /customers",

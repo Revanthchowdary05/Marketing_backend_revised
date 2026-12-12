@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.api.auth import register_auth_routes
+from app.api.automation import register_automation_routes
 from app.api.campaigns import register_campaign_routes
 from app.api.customers import register_customer_routes
 from app.api.jobs import register_job_routes
@@ -13,11 +14,13 @@ from app.api.messages import register_message_routes
 from app.api.segments import register_segment_routes
 from app.api.tasks import register_task_routes
 from app.api.templates import register_template_routes
+from app.api.webhooks import register_webhook_routes
 from app.core.config import Settings
 from app.core.http import AppServer, Request, Response, Router
 from app.db.connection import Database
 from app.db.migrate import migrate
 from app.services.auth import AuthService
+from app.services.automation import AutomationService
 from app.services.campaigns import CampaignService
 from app.services.customers import CustomerService
 from app.services.jobs import JobService
@@ -25,6 +28,7 @@ from app.services.messages import MessageService
 from app.services.segments import SegmentService
 from app.services.tasks import TaskService
 from app.services.templates import TemplateService
+from app.services.webhooks import WebhookService
 
 
 def build_openapi(router: Router) -> dict[str, Any]:
@@ -58,6 +62,8 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     campaigns = CampaignService(db)
     messages = MessageService(db)
     tasks = TaskService(db)
+    automation = AutomationService(db)
+    webhooks = WebhookService(db, settings)
     router = Router()
 
     def health(_request: Request) -> Response:
@@ -90,6 +96,8 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     register_campaign_routes(router, campaigns)
     register_message_routes(router, messages)
     register_task_routes(router, tasks)
+    register_automation_routes(router, automation)
+    register_webhook_routes(router, webhooks, settings)
     register_customer_routes(router, customers, auth=True)
 
     def authenticate(request: Request) -> dict[str, Any] | None:

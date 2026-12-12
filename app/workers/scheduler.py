@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.core.logging import get_logger
 from app.db.connection import Database
 from app.repositories.messages import MessageRepository
+from app.services.automation import AutomationService
 from app.services.tasks import TaskService
 
 logger = get_logger("worker.scheduler")
@@ -28,6 +29,7 @@ class Scheduler:
         self.worker_id = worker_id
         self.msg_repo = MessageRepository()
         self.task_service = TaskService(db)
+        self.automation_service = AutomationService(db)
         self.extra_hooks = list(extra_hooks or [])
 
     def tick_sync(self) -> dict[str, int]:
@@ -38,13 +40,17 @@ class Scheduler:
             recovered = self.msg_repo.reset_stale_sending(conn, stale_before, now)
             completed = self.msg_repo.complete_finished_campaigns(conn, now)
         overdue_alerts = self.task_service.check_overdue_tasks()
-        if promoted or recovered or completed or overdue_alerts:
+        events_processed = self.automation_service.process_pending_events()
+        enrollments_advanced = self.automation_service.advance_due_enrollments()
+        if promoted or recovered or completed or overdue_alerts or events_processed or enrollments_advanced:
             logger.info(
-                "scheduler tick promoted=%s recovered=%s completed=%s overdue_alerts=%s",
+                "scheduler tick promoted=%s recovered=%s completed=%s overdue=%s events=%s enrollments=%s",
                 promoted,
                 recovered,
                 completed,
                 overdue_alerts,
+                events_processed,
+                enrollments_advanced,
             )
         for hook in self.extra_hooks:
             hook()
@@ -53,4 +59,6 @@ class Scheduler:
             "recovered": recovered,
             "completed": completed,
             "overdue_alerts": overdue_alerts,
+            "events_processed": events_processed,
+            "enrollments_advanced": enrollments_advanced,
         }
