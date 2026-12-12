@@ -78,3 +78,45 @@ class ConsentUpdateInput:
     @classmethod
     def validate(cls, data: dict[str, Any]) -> "ConsentUpdateInput":
         return cls(status=require_choice(data, "status", set(CONSENT_STATUSES)))
+
+
+@dataclass(frozen=True)
+class RegisterInput:
+    email: str
+    password: str
+    full_name: str
+    role: str | None = None
+
+    @classmethod
+    def validate(cls, data: dict[str, Any]) -> "RegisterInput":
+        from app.schemas.validators import require_password, require_role
+
+        role = require_role(data) if "role" in data and data["role"] is not None else None
+        return cls(
+            email=require_email(data),
+            password=require_password(data),
+            full_name=optional_str(data, "full_name", max_len=120) or "",
+            role=role,
+        )
+
+
+@dataclass(frozen=True)
+class LoginInput:
+    email: str
+    password: str
+
+    @classmethod
+    def validate(cls, data: dict[str, Any]) -> "LoginInput":
+        return cls(
+            email=require_email(data),
+            password=require_str(data, "password", min_len=1, max_len=200),
+        )
+
+
+@dataclass(frozen=True)
+class ApiKeyCreateInput:
+    name: str
+
+    @classmethod
+    def validate(cls, data: dict[str, Any]) -> "ApiKeyCreateInput":
+        return cls(name=require_str(data, "name", max_len=100))

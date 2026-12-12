@@ -9,6 +9,7 @@ from app.core.clock import utcnow_text
 from app.core.errors import APIError
 from app.core.ids import encode_cursor, new_id
 from app.db.connection import Database
+from app.repositories.auth import AuthRepository
 from app.repositories.customers import SORTS, CustomerRepository, customer_dict, translate_integrity
 from app.schemas.models import ConsentUpdateInput, CustomerCreateInput, CustomerResponse
 from app.schemas.validators import (
@@ -23,6 +24,7 @@ from app.schemas.validators import (
 )
 
 repo = CustomerRepository()
+auth_repo = AuthRepository()
 
 
 class CustomerService:
@@ -197,5 +199,13 @@ class CustomerService:
         ]
 
     def _after_write(self, conn: sqlite3.Connection, actor_id: str | None, action: str, customer_id: str) -> None:
-        """Audit and domain events are attached in later milestones when those tables exist."""
-        del conn, actor_id, action, customer_id
+        auth_repo.insert_audit_log(
+            conn,
+            new_id(),
+            actor_id,
+            action,
+            "customer",
+            customer_id,
+            None,
+            utcnow_text(),
+        )

@@ -25,7 +25,14 @@ class HealthTests(ApiTestCase):
         self.assertTrue(body["error"]["request_id"])
 
     def test_bad_json(self) -> None:
-        status, body, _headers = self.request("POST", "/customers", raw=b"{", content_type="application/json")
+        auth = self.register_and_login("health-admin@example.com", role="admin")
+        status, body, _headers = self.request(
+            "POST",
+            "/customers",
+            raw=b"{",
+            content_type="application/json",
+            token=auth["access_token"],
+        )
         self.assertEqual(status, 400)
         assert isinstance(body, dict)
         self.assertEqual(body["error"]["code"], "bad_request")
@@ -35,6 +42,7 @@ class HealthTests(ApiTestCase):
             versions = [row["version"] for row in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
         self.assertIn("001", versions)
         self.assertIn("002", versions)
+        self.assertIn("003", versions)
 
     def test_docs_and_openapi(self) -> None:
         status, body, _headers = self.request("GET", "/openapi.json")

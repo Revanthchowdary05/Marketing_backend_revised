@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app.api.auth import register_auth_routes
 from app.api.customers import register_customer_routes
 from app.core.config import Settings
 from app.core.http import AppServer, Request, Response, Router
 from app.db.connection import Database
 from app.db.migrate import migrate
+from app.services.auth import AuthService
 from app.services.customers import CustomerService
 
 
@@ -36,6 +38,7 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
     db = Database(settings.database_path)
     migrate(db, settings.root_dir)
+    auth_service = AuthService(db, settings)
     customers = CustomerService(db)
     router = Router()
 
@@ -62,9 +65,10 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
     router.add("GET", "/health", health, auth=False)
     router.add("GET", "/openapi.json", openapi, auth=False)
     router.add("GET", "/docs", docs, auth=False)
-    register_customer_routes(router, customers, auth=False)
+    register_auth_routes(router, auth_service, settings)
+    register_customer_routes(router, customers, auth=True)
 
-    def authenticate(_request: Request) -> dict[str, Any] | None:
-        return None
+    def authenticate(request: Request) -> dict[str, Any] | None:
+        return auth_service.authenticate_headers(request.headers)
 
     return AppServer(router, authenticate), db

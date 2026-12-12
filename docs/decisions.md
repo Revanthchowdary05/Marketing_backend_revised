@@ -31,3 +31,11 @@
 - **Choice:** `deleted_at` timestamp column with `CREATE UNIQUE INDEX idx_customers_email_active ON customers(email) WHERE deleted_at IS NULL`.
 - **Alternatives:** Moving deleted rows to an archive table or suffixing emails on delete.
 - **Trade-off:** Preserves referential integrity for historical campaigns/messages while freeing live email uniqueness cleanly.
+
+## 4. Service-Layer Audit Logs & Process-Local Auth Rate Limiting
+
+- **Context:** Customer mutations must be audited atomically, and `/auth/login` and `/auth/register` need rate limiting.
+- **Choice:** Write `audit_logs` inside `CustomerService._after_write` within the same `BEGIN IMMEDIATE` transaction as the mutation. Enforce rate limits in `app/api/auth.py` using `TokenBucketLimiter` keyed by `client_ip`.
+- **Alternatives:** SQLite triggers or HTTP middleware for audit logs; shared DB counter table for rate limiting.
+- **Trade-off:** Service-layer audits are explicit, testable, and guaranteed atomic with the business change (though developers must remember to invoke `_after_write` — covered by tests). Process-local token buckets avoid extra DB writes on failed logins; scaling to multiple API processes would require a shared counter table or Redis.
+

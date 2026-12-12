@@ -92,3 +92,35 @@ class ApiTestCase(unittest.TestCase):
             content_type_header = exc.headers.get("Content-Type", "")
             parsed = json.loads(payload) if payload and "json" in content_type_header else payload
             return exc.status, parsed, dict(exc.headers)
+
+    def register_and_login(
+        self,
+        email: str = "admin@example.com",
+        password: str = "StrongPass123!",
+        role: str | None = None,
+        *,
+        admin_token: str | None = None,
+    ) -> dict:
+        if admin_token:
+            status, user, _ = self.request(
+                "POST",
+                "/users",
+                {"email": email, "password": password, "role": role or "viewer"},
+                token=admin_token,
+            )
+            self.assertEqual(status, 201, user)
+            status, login_body, _ = self.request(
+                "POST",
+                "/auth/login",
+                {"email": email, "password": password},
+            )
+            self.assertEqual(status, 200, login_body)
+            assert isinstance(login_body, dict)
+            return login_body
+        payload: dict[str, object] = {"email": email, "password": password}
+        if role is not None:
+            payload["role"] = role
+        status, body, _ = self.request("POST", "/auth/register", payload)
+        self.assertEqual(status, 201, body)
+        assert isinstance(body, dict)
+        return body

@@ -58,10 +58,22 @@ def main() -> None:
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
+    reg_req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/auth/register",
+        data=json.dumps({"email": "gate@example.com", "password": "gate-password-123", "role": "admin"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(reg_req, timeout=10) as response:
+        token = json.loads(response.read().decode("utf-8"))["access_token"]
     samples = []
     for _ in range(5):
         t0 = time.perf_counter()
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/customers?limit=50", timeout=10) as response:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/customers?limit=50",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as response:
             body = json.loads(response.read().decode("utf-8"))
         samples.append((time.perf_counter() - t0) * 1000)
         assert len(body["data"]) == 50
