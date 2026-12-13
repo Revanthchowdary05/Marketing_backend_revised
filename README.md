@@ -1,10 +1,10 @@
 # Marketing Operations Backend
 
-API-only marketing operations backend built with **FastAPI**, **Pydantic v2**, **Uvicorn**, and **SQLite (WAL mode)**.
+API-only marketing operations backend built with **FastAPI**, **Pydantic v2**, **SQLAlchemy 2.x**, **Alembic**, **Uvicorn**, **`asyncio`**, and **SQLite (WAL mode)**.
 
 ## Architecture Overview
 
-- **API process (`app/server.py`)**: **FastAPI** + **Uvicorn** (`uvicorn app.server:app`), Pydantic v2 request schemas (`app/schemas/api_models.py`), built-in Swagger UI (`/docs`) & ReDoc (`/redoc`), `Depends(require_role(...))` RBAC, HMAC-signed access tokens, scrypt password hashing, SHA-256 API keys, per-IP token-bucket auth rate limiting, and layered `api -> services -> repositories` separation.
+- **API process (`app/server.py`)**: **FastAPI** + **Uvicorn** (`uvicorn app.server:app`), Pydantic v2 request schemas (`app/schemas/api_models.py`), built-in Swagger UI (`/docs`) & ReDoc (`/redoc`), `Depends(require_role(...))` RBAC, HMAC-signed access tokens, scrypt password hashing, SHA-256 API keys, per-IP token-bucket auth rate limiting, **SQLAlchemy 2.x** ORM models/sessions (`app/db/`), **Alembic** migrations (`alembic/`), and layered `api -> services -> repositories` separation.
 - **Worker process (`app/workers/run.py`)**: Dedicated background process running:
   - Periodic **Scheduler** (due campaign promotion, stale-lock crash recovery, campaign completion, idempotent overdue task alerts, domain event dispatch, resumable sequence advancement, worker heartbeat).
   - Async **SendEngine** (`asyncio` + `asyncio.Semaphore` concurrency limit + per-channel `AsyncTokenBucket` rate limit + `loop.run_in_executor` for blocking SQLite calls).
