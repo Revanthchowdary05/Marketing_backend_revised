@@ -38,25 +38,14 @@ class ApiTestCase(unittest.TestCase):
             host="127.0.0.1",
             port=0,
             token_secret="test-secret",
-            webhook_secret="test-webhook",
             access_ttl_seconds=900,
             refresh_ttl_seconds=86400,
             log_level="WARNING",
             data_dir=self.tmp.name,
             login_rate_per_minute=1000,
-            send_batch_size=10,
-            send_concurrency=4,
-            email_per_second=1000,
-            sms_per_second=1000,
-            push_per_second=1000,
-            max_send_attempts=3,
-            stale_lock_seconds=30,
-            heartbeat_stale_seconds=15,
-            min_ab_sample=30,
             root_dir=str(root),
         )
         os.environ["TOKEN_SECRET"] = self.settings.token_secret
-        os.environ["WEBHOOK_SECRET"] = self.settings.webhook_secret
         app, self.db = build_app(self.settings)
         self.httpd = serve(app, "127.0.0.1", 0)
         self.port = self.httpd.server_address[1]
