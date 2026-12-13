@@ -135,8 +135,8 @@
                 "type": "object"
               },
               "example": {
-                "email": "admin@example.com",
-                "password": "StrongPassword123!"
+                "email": "admin@marketing.local",
+                "password": "Password123!"
               }
             }
           }

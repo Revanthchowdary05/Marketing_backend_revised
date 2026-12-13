@@ -43,7 +43,7 @@ REQUEST_EXAMPLES: dict[tuple[str, str], dict[str, Any]] = {
         "full_name": "Admin User",
         "role": "admin",
     },
-    ("POST", "/auth/login"): {"email": "admin@example.com", "password": "StrongPassword123!"},
+    ("POST", "/auth/login"): {"email": "admin@marketing.local", "password": "Password123!"},
     ("POST", "/auth/refresh"): {"refresh_token": "paste-refresh-token"},
     ("POST", "/customers"): {
         "email": "ada@example.com",
