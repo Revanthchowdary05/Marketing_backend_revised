@@ -13,6 +13,7 @@ API-only marketing operations backend built strictly with the **Python 3.11 stan
 
 ## Documentation
 
+- [Beginner-Friendly Complete Project Guide](docs/project-guide.md)
 - [Design Decisions](docs/decisions.md)
 - [Concurrency Model](docs/concurrency.md)
 - [Performance & EXPLAIN Report](docs/perf-report.md)
