@@ -46,26 +46,6 @@ def get_campaigns_service(request: Request) -> Any:
     return request.app.state.campaigns_service
 
 
-def get_messages_service(request: Request) -> Any:
-    return request.app.state.messages_service
-
-
-def get_tasks_service(request: Request) -> Any:
-    return request.app.state.tasks_service
-
-
-def get_automation_service(request: Request) -> Any:
-    return request.app.state.automation_service
-
-
-def get_webhooks_service(request: Request) -> Any:
-    return request.app.state.webhooks_service
-
-
-def get_analytics_service(request: Request) -> Any:
-    return request.app.state.analytics_service
-
-
 def get_optional_user(
     request: Request,
     _bearer: HTTPAuthorizationCredentials | None = Security(bearer_scheme),

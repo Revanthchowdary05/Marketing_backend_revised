@@ -12,34 +12,24 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.analytics import build_analytics_router
 from app.api.auth import build_auth_router
-from app.api.automation import build_automation_router
 from app.api.campaigns import build_campaign_router
 from app.api.customers import build_customer_router
 from app.api.jobs import build_job_router
-from app.api.messages import build_message_router
 from app.api.segments import build_segment_router
-from app.api.tasks import build_task_router
 from app.api.templates import build_template_router
-from app.api.webhooks import build_webhook_router
 from app.core.config import Settings
 from app.core.errors import APIError
 from app.core.http import error_payload
 from app.core.logging import get_logger, request_id_var
 from app.db.connection import Database
 from app.db.migrate import migrate
-from app.services.analytics import AnalyticsService
 from app.services.auth import AuthService
-from app.services.automation import AutomationService
 from app.services.campaigns import CampaignService
 from app.services.customers import CustomerService
 from app.services.jobs import JobService
-from app.services.messages import MessageService
 from app.services.segments import SegmentService
-from app.services.tasks import TaskService
 from app.services.templates import TemplateService
-from app.services.webhooks import WebhookService
 
 logger = get_logger("http")
 
@@ -71,11 +61,6 @@ def build_app(settings: Settings) -> tuple[FastAPI, Database]:
     app.state.templates_service = TemplateService(db, app.state.customers_service)
     app.state.jobs_service = JobService(db, settings)
     app.state.campaigns_service = CampaignService(db)
-    app.state.messages_service = MessageService(db)
-    app.state.tasks_service = TaskService(db)
-    app.state.automation_service = AutomationService(db)
-    app.state.webhooks_service = WebhookService(db, settings)
-    app.state.analytics_service = AnalyticsService(db, settings)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next: Any) -> Any:
@@ -171,11 +156,6 @@ def build_app(settings: Settings) -> tuple[FastAPI, Database]:
     app.include_router(build_job_router())
     app.include_router(build_template_router())
     app.include_router(build_campaign_router())
-    app.include_router(build_message_router())
-    app.include_router(build_task_router())
-    app.include_router(build_automation_router())
-    app.include_router(build_webhook_router())
-    app.include_router(build_analytics_router())
     app.include_router(build_customer_router())
 
     return app, db

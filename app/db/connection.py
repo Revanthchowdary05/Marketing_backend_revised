@@ -99,11 +99,6 @@ class SessionConnection:
                 raise exc.orig from exc
             raise
 
-    def executescript(self, script: str) -> None:
-        raw = self.sa_conn.connection.driver_connection
-        assert raw is not None
-        raw.executescript(script)
-
 
 class Database:
     def __init__(self, path: str) -> None:

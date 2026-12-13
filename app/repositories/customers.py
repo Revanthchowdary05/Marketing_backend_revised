@@ -179,6 +179,12 @@ class CustomerRepository:
             (customer_id, tag_id),
         )
 
+    def clear_tags(self, conn: sqlite3.Connection, customer_id: str) -> None:
+        conn.execute("DELETE FROM customer_tags WHERE customer_id = ?", (customer_id,))
+
+    def touch(self, conn: sqlite3.Connection, customer_id: str, updated_at: str) -> None:
+        conn.execute("UPDATE customers SET updated_at = ? WHERE id = ?", (updated_at, customer_id))
+
     def remove_tag(self, conn: sqlite3.Connection, customer_id: str, name: str) -> bool:
         row = conn.execute(
             """

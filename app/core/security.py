@@ -103,16 +103,3 @@ def new_api_key() -> tuple[str, str, str]:
     full = f"mk_{secret}"
     prefix = full[:12]
     return full, prefix, hash_token(full)
-
-
-def sign_webhook(secret: str, body: bytes) -> str:
-    return hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
-
-
-def verify_webhook(secret: str, body: bytes, signature: str) -> None:
-    expected = sign_webhook(secret, body)
-    provided = signature.strip()
-    if provided.startswith("sha256="):
-        provided = provided.split("=", 1)[1]
-    if not hmac.compare_digest(expected, provided):
-        raise APIError(401, "unauthorized", "Webhook signature is invalid")

@@ -40,7 +40,7 @@ class HealthTests(ApiTestCase):
     def test_migrations_recorded(self) -> None:
         with self.db.connection() as conn:
             versions = [row["version_num"] for row in conn.execute("SELECT version_num FROM alembic_version")]
-        self.assertEqual(versions, ["008"])
+        self.assertEqual(versions, ["005"])
 
     def test_docs_and_openapi(self) -> None:
         status, body, _headers = self.request("GET", "/openapi.json")

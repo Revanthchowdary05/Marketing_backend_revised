@@ -1,8 +1,7 @@
-"""In-memory token bucket. One process only; see docs/decisions.md."""
+"""In-memory token bucket rate limiter for auth endpoints."""
 
 from __future__ import annotations
 
-import asyncio
 import threading
 import time
 
@@ -30,40 +29,3 @@ class TokenBucketLimiter:
     def check(self, key: str) -> None:
         if not self.allow(key):
             raise APIError(429, "rate_limited", "Too many requests. Try again shortly.")
-
-
-class AsyncTokenBucket:
-    """Per-channel send rate. Distinct from a concurrency semaphore."""
-
-    def __init__(self, rate_per_second: float, capacity: float | None = None) -> None:
-        self.rate = rate_per_second
-        self.capacity = capacity if capacity is not None else max(1.0, rate_per_second)
-        self.tokens = self.capacity
-        self.updated = time.monotonic()
-        self._lock = threading.Lock()
-
-    def acquire(self) -> None:
-        while True:
-            wait = 0.0
-            with self._lock:
-                now = time.monotonic()
-                self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
-                self.updated = now
-                if self.tokens >= 1:
-                    self.tokens -= 1
-                    return
-                wait = (1 - self.tokens) / self.rate if self.rate else 0.05
-            time.sleep(max(wait, 0.001))
-
-    async def acquire_async(self) -> None:
-        while True:
-            wait = 0.0
-            with self._lock:
-                now = time.monotonic()
-                self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
-                self.updated = now
-                if self.tokens >= 1:
-                    self.tokens -= 1
-                    return
-                wait = (1 - self.tokens) / self.rate if self.rate else 0.05
-            await asyncio.sleep(max(wait, 0.001))

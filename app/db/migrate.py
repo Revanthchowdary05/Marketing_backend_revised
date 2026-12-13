@@ -11,11 +11,6 @@ from sqlalchemy import inspect
 from app.db.connection import Database
 
 
-def migrations_dir(root: str | None = None) -> Path:
-    root_path = Path(root) if root else Path(__file__).resolve().parents[2]
-    return root_path / "alembic"
-
-
 def _alembic_config(db: Database, root: str | None = None) -> Config:
     root_path = Path(root) if root else Path(__file__).resolve().parents[2]
     ini_path = root_path / "alembic.ini"

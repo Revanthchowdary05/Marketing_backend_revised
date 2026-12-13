@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.core.clock import add_days, utcnow_text
+from app.core.clock import utcnow_text
 from app.core.config import load_settings
 from app.core.logging import setup_logging
 from app.core.security import hash_password
@@ -157,18 +157,6 @@ def seed_sample_workspace(db: Database) -> None:
             conn.execute(
                 "INSERT INTO campaign_segments (campaign_id, segment_id, is_exclusion) VALUES (?, ?, 0)",
                 (camp_id, seg_id),
-            )
-
-        existing_task = conn.execute(
-            "SELECT id FROM tasks WHERE title = 'Review Spring Campaign Copy'"
-        ).fetchone()
-        if not existing_task:
-            conn.execute(
-                """
-                INSERT INTO tasks (id, title, description, status, priority, due_date, assignee_id, campaign_id, created_by, created_at, updated_at)
-                VALUES (?, 'Review Spring Campaign Copy', 'Verify subject lines and UTM links', 'todo', 'high', ?, ?, ?, ?, ?, ?)
-                """,
-                (str(uuid.uuid4()), add_days(2), user_ids["manager"], camp_id, user_ids["marketer"], now, now),
             )
 
 

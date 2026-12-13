@@ -10,7 +10,6 @@ from app.core.errors import APIError
 from app.core.ids import encode_cursor, new_id
 from app.db.connection import Database
 from app.repositories.auth import AuthRepository
-from app.repositories.automation import AutomationRepository
 from app.repositories.customers import SORTS, CustomerRepository, customer_dict, translate_integrity
 from app.schemas.models import ConsentUpdateInput, CustomerCreateInput, CustomerResponse
 from app.schemas.validators import (
@@ -26,7 +25,6 @@ from app.schemas.validators import (
 
 repo = CustomerRepository()
 auth_repo = AuthRepository()
-event_repo = AutomationRepository()
 
 
 class CustomerService:
@@ -88,7 +86,7 @@ class CustomerService:
                     raise APIError(404, "not_found", "Customer not found")
                 repo.update(conn, customer_id, fields)
                 if tags is not None:
-                    conn.execute("DELETE FROM customer_tags WHERE customer_id = ?", (customer_id,))
+                    repo.clear_tags(conn, customer_id)
                     for name in tags:
                         tag_id = repo.ensure_tag(conn, name, new_id())
                         repo.add_tag(conn, customer_id, tag_id)
@@ -165,10 +163,7 @@ class CustomerService:
                 raise APIError(404, "not_found", "Customer not found")
             tag_id = repo.ensure_tag(conn, name, new_id())
             repo.add_tag(conn, customer_id, tag_id)
-            conn.execute(
-                "UPDATE customers SET updated_at = ? WHERE id = ?",
-                (utcnow_text(), customer_id),
-            )
+            repo.touch(conn, customer_id, utcnow_text())
         return self.get(customer_id)
 
     def remove_tag(self, customer_id: str, name: str) -> dict[str, Any]:
@@ -201,7 +196,6 @@ class CustomerService:
         ]
 
     def _after_write(self, conn: sqlite3.Connection, actor_id: str | None, action: str, customer_id: str) -> None:
-        now = utcnow_text()
         auth_repo.insert_audit_log(
             conn,
             new_id(),
@@ -210,14 +204,5 @@ class CustomerService:
             "customer",
             customer_id,
             None,
-            now,
-        )
-        event_repo.insert_domain_event(
-            conn,
-            event_id=new_id(),
-            event_type=action,
-            aggregate_type="customer",
-            aggregate_id=customer_id,
-            payload={"customer_id": customer_id, "actor_id": actor_id},
-            created_at=now,
+            utcnow_text(),
         )
