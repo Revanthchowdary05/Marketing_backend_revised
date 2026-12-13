@@ -50,9 +50,12 @@ class HealthTests(ApiTestCase):
         assert isinstance(body, dict)
         self.assertIn("/health", body["paths"])
         self.assertIn("/customers", body["paths"])
+        self.assertIn("BearerAuth", body["components"]["securitySchemes"])
         status, raw, headers = self.request("GET", "/docs")
         self.assertEqual(status, 200)
-        self.assertIn(b"/health", raw if isinstance(raw, bytes) else b"")
+        assert isinstance(raw, bytes)
+        self.assertIn(b"SwaggerUIBundle", raw)
+        self.assertIn(b"/openapi.json", raw)
         self.assertIn("text/html", headers.get("Content-Type", ""))
 
 

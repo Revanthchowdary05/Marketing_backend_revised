@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -33,19 +34,113 @@ from app.services.templates import TemplateService
 from app.services.webhooks import WebhookService
 
 
+PATH_PARAM_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
+
+REQUEST_EXAMPLES: dict[tuple[str, str], dict[str, Any]] = {
+    ("POST", "/auth/register"): {
+        "email": "admin@example.com",
+        "password": "StrongPassword123!",
+        "full_name": "Admin User",
+        "role": "admin",
+    },
+    ("POST", "/auth/login"): {"email": "admin@example.com", "password": "StrongPassword123!"},
+    ("POST", "/auth/refresh"): {"refresh_token": "paste-refresh-token"},
+    ("POST", "/customers"): {
+        "email": "ada@example.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "phone": "+15551234567",
+        "attributes": {"plan": "pro"},
+        "tags": ["vip"],
+    },
+    ("PUT", "/customers/{customer_id}/consents/{channel}"): {"status": "opted_in"},
+    ("POST", "/segments"): {
+        "name": "VIP Pro",
+        "rules": {
+            "op": "AND",
+            "conditions": [
+                {"field": "tag", "operator": "eq", "value": "vip"},
+                {"field": "attr.plan", "operator": "eq", "value": "pro"},
+            ],
+        },
+    },
+    ("POST", "/templates"): {
+        "name": "Welcome Email",
+        "channel": "email",
+        "subject": "Hi {{first_name}}",
+        "body": "Welcome {{first_name}} ({{attr.plan}})!",
+    },
+    ("POST", "/campaigns"): {
+        "name": "Spring Sale",
+        "channel": "email",
+        "budget": 500,
+        "include_segment_ids": ["segment-uuid"],
+        "variants": [{"name": "A", "template_id": "template-uuid", "traffic_pct": 100}],
+    },
+    ("POST", "/tasks"): {"title": "Review Launch Copy", "priority": "high"},
+}
+
+
+def _route_tag(pattern: str) -> str:
+    part = pattern.strip("/").split("/", 1)[0]
+    if part in ("health", "ready", "openapi.json", "docs"):
+        return "system"
+    return part or "system"
+
+
 def build_openapi(router: Router) -> dict[str, Any]:
     paths: dict[str, Any] = {}
     for route in router.routes:
-        paths.setdefault(route.pattern, {})[route.method.lower()] = {
+        if route.pattern in ("/openapi.json", "/docs"):
+            continue
+        params = [
+            {
+                "name": name,
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            }
+            for name in PATH_PARAM_RE.findall(route.pattern)
+        ]
+        op: dict[str, Any] = {
+            "tags": [_route_tag(route.pattern)],
             "summary": f"{route.method} {route.pattern}",
-            "responses": {"200": {"description": "OK"}},
+            "responses": {
+                "200": {"description": "Success"},
+                "400": {"description": "Bad request"},
+                "401": {"description": "Unauthorized"},
+                "403": {"description": "Forbidden"},
+                "404": {"description": "Not found"},
+                "409": {"description": "Conflict"},
+                "422": {"description": "Validation error"},
+            },
         }
+        if params:
+            op["parameters"] = params
+        if route.auth:
+            op["security"] = [{"BearerAuth": []}, {"ApiKeyAuth": []}]
+        if route.method in ("POST", "PUT", "PATCH"):
+            example = REQUEST_EXAMPLES.get((route.method, route.pattern))
+            media: dict[str, Any] = {"schema": {"type": "object"}}
+            if example is not None:
+                media["example"] = example
+            content: dict[str, Any] = {"application/json": media}
+            if route.pattern == "/customers/import":
+                content["text/csv"] = {"schema": {"type": "string"}}
+            op["requestBody"] = {"required": False, "content": content}
+        paths.setdefault(route.pattern, {})[route.method.lower()] = op
     return {
         "openapi": "3.0.3",
         "info": {
             "title": "Marketing Operations API",
             "version": "1.0.0",
-            "description": "API-only marketing operations backend.",
+            "description": "API-only marketing operations backend with Swagger UI.",
+        },
+        "components": {
+            "securitySchemes": {
+                "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+                "ApiKeyAuth": {"type": "apiKey", "in": "header", "name": "X-API-Key"},
+            }
         },
         "paths": paths,
     }
@@ -81,12 +176,44 @@ def build_app(settings: Settings) -> tuple[AppServer, Database]:
         return Response(body=build_openapi(router))
 
     def docs(_request: Request) -> Response:
-        items = "".join(f"<li><code>{route.method}</code> {route.pattern}</li>" for route in router.routes)
-        html = (
-            "<!doctype html><html><head><meta charset='utf-8'><title>Marketing Ops API</title></head>"
-            f"<body><h1>Marketing Ops API</h1><ul>{items}</ul>"
-            "<p><a href='/openapi.json'>openapi.json</a></p></body></html>"
+        fallback_items = "".join(
+            f"<li><code>{route.method}</code> {route.pattern}</li>" for route in router.routes
         )
+        html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Marketing Operations API — Swagger UI</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css" />
+  <style>
+    body {{ margin: 0; background: #fafafa; }}
+    #offline-fallback {{ font-family: system-ui, sans-serif; padding: 16px 24px; display: none; }}
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <div id="offline-fallback">
+    <h1>Marketing Operations API</h1>
+    <p>Swagger UI assets could not load from CDN. OpenAPI spec: <a href="/openapi.json">/openapi.json</a></p>
+    <ul>{fallback_items}</ul>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    if (window.SwaggerUIBundle) {{
+      window.ui = SwaggerUIBundle({{
+        url: "/openapi.json",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        persistAuthorization: true,
+        presets: [SwaggerUIBundle.presets.apis]
+      }});
+    }} else {{
+      document.getElementById("offline-fallback").style.display = "block";
+    }}
+  </script>
+</body>
+</html>"""
         return Response(raw=html.encode("utf-8"), content_type="text/html; charset=utf-8")
 
     router.add("GET", "/health", health, auth=False)
