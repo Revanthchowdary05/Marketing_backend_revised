@@ -2,7 +2,7 @@
 
 | Workload | Concurrency Model | Why |
 |---|---|---|
-| HTTP API requests | One thread per request (`ThreadingHTTPServer`) | Stdlib HTTP server is blocking/threaded; one SQLite connection is opened per operation and closed immediately. |
+| HTTP API requests | Async ASGI (`FastAPI` + `Uvicorn`) with sync route handlers run in AnyIO worker threads | FastAPI runs synchronous route handlers (which call `sqlite3`) in its threadpool automatically, keeping the ASGI event loop non-blocking while opening one SQLite connection per operation. |
 | Sending messages (M5) | `asyncio` + `asyncio.Semaphore` + per-channel `AsyncTokenBucket` | I/O-bound provider calls; **concurrency limit** (`asyncio.Semaphore`) caps how many requests are in flight simultaneously, while **rate limit** (`AsyncTokenBucket`) caps how many calls per second can start over time. |
 | SQLite inside async worker (M5) | `loop.run_in_executor` | `sqlite3` is synchronous/blocking; running it directly inside `async def` stalls the entire event loop. |
 | Bulk CSV import (M3) | Background `threading.Thread` streaming with `csv` + chunked commits (every 1,000 rows) | Prevents blocking HTTP request threads and keeps memory flat on 50,000+ row uploads. |

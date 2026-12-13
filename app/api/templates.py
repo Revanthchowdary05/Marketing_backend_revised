@@ -1,38 +1,66 @@
-"""Message template and preview HTTP routes."""
+"""Message template and preview FastAPI routes."""
 
 from __future__ import annotations
 
-from app.api.auth import ALL_ROLES, WRITER_ROLES
-from app.core.http import Request, Response, Router
+from typing import Any
+
+from fastapi import APIRouter, Depends
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_templates_service, require_role
+from app.schemas.api_models import TemplateCreateRequest, TemplatePreviewRequest, TemplateUpdateRequest
 from app.services.templates import TemplateService
 
 
-def register_template_routes(router: Router, templates: TemplateService) -> None:
-    def create_template(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(status=201, body=templates.create(request.json_body(), actor_id=actor))
+def build_template_router() -> APIRouter:
+    router = APIRouter(prefix="/templates", tags=["templates"])
 
-    def list_templates(_request: Request) -> Response:
-        return Response(body={"data": templates.list_templates()})
+    @router.post("", status_code=201)
+    def create_template(
+        payload: TemplateCreateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return templates.create(payload.model_dump(exclude_none=True), actor_id=user["id"])
 
-    def get_template(request: Request) -> Response:
-        return Response(body=templates.get(request.path_params["template_id"]))
+    @router.get("")
+    def list_templates(
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return {"data": templates.list_templates()}
 
-    def update_template(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(
-            body=templates.update(request.path_params["template_id"], request.json_body(), actor_id=actor)
-        )
+    @router.get("/{template_id}")
+    def get_template(
+        template_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return templates.get(template_id)
 
-    def list_versions(request: Request) -> Response:
-        return Response(body={"data": templates.list_versions(request.path_params["template_id"])})
+    @router.patch("/{template_id}")
+    def update_template(
+        template_id: str,
+        payload: TemplateUpdateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return templates.update(template_id, payload.model_dump(exclude_unset=True), actor_id=user["id"])
 
-    def preview_template(request: Request) -> Response:
-        return Response(body=templates.preview(request.path_params["template_id"], request.json_body()))
+    @router.get("/{template_id}/versions")
+    def list_versions(
+        template_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return {"data": templates.list_versions(template_id)}
 
-    router.add("POST", "/templates", create_template, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/templates", list_templates, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/templates/{template_id}", get_template, auth=True, roles=ALL_ROLES)
-    router.add("PATCH", "/templates/{template_id}", update_template, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/templates/{template_id}/versions", list_versions, auth=True, roles=ALL_ROLES)
-    router.add("POST", "/templates/{template_id}/preview", preview_template, auth=True, roles=ALL_ROLES)
+    @router.post("/{template_id}/preview")
+    def preview_template(
+        template_id: str,
+        payload: TemplatePreviewRequest,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        templates: TemplateService = Depends(get_templates_service),
+    ) -> dict[str, Any]:
+        return templates.preview(template_id, payload.model_dump(exclude_none=True))
+
+    return router

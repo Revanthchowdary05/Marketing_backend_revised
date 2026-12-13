@@ -53,20 +53,20 @@ Inside the `app/` folder, code is strictly divided into three jobs so nothing tu
 
 ## 3. Tools Used, What They Do & Why We Chose Them
 
-Because the project rules require **zero third-party runtime packages**, everything runs on **Python 3.11.9** standard library tools and **SQLite 3.45.1**:
+The core engine runs on **Python 3.11.9** standard library tools and **SQLite 3.45.1**, with **FastAPI**, **Pydantic v2**, **Uvicorn**, and **pytest** ([requirements.txt](file:///c:/Users/bhavi/revanth/Marketing_backend_api/requirements.txt)) powering the HTTP/API, validation, Swagger UI, and test runner layers:
 
-| Need | Tool Used (Built into Python) | What It Does | Why We Chose It |
+| Need | Tool Used | What It Does | Why We Chose It |
 |---|---|---|---|
-| **Web Server & Router** | `http.server.ThreadingHTTPServer` + custom `Router` ([app/core/http.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/core/http.py)) | Listens for web requests and runs each request in its own thread. | Zero external installs; lets multiple users call endpoints simultaneously without waiting in a single line. |
+| **Web Server & Router** | `FastAPI` + `Uvicorn` ([app/factory.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/factory.py), [app/server.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/server.py)) | Handles routing, `Depends(require_role(...))` RBAC, automatic Swagger UI (`/docs`) & ReDoc (`/redoc`). | Industry-standard Python API framework; swapped in cleanly on top of our existing `services/` layer. |
 | **Database** | `sqlite3` in **WAL mode** ([app/db/connection.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/db/connection.py)) | Stores all tables in one file (`var/marketing.db`). | Needs no separate database server; WAL mode lets readers read while a writer writes. |
 | **Migrations** | Custom SQL runner ([app/db/migrate.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/db/migrate.py)) | Runs numbered files (`001_init.sql` … `008_analytics_health.sql`) once and records them in `schema_migrations`. | Guarantees every machine gets the exact same tables in the exact same order. |
-| **Input Validation** | `dataclasses` + validators ([app/schemas/](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/schemas)) | Checks emails, numbers, and required fields before Services run. | Stops bad data at the door with consistent `422` error responses. |
+| **Input Validation** | `Pydantic v2` + validators ([app/schemas/](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/schemas)) | Checks emails, numbers, and required fields before Services run. | Gives Swagger UI typed schemas/examples and stops bad data with uniform `422` errors. |
 | **Passwords & Tokens** | `hashlib.scrypt`, `hmac`, `secrets` ([app/core/security.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/core/security.py)) | Scrambles passwords with random salts and signs login tokens / webhooks. | Industry-standard cryptography built right into Python; passwords are never stored in plain text. |
 | **CSV Imports** | `threading.Thread` + `csv` ([app/workers/importer.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/workers/importer.py)) | Streams huge CSV files line-by-line in the background. | Prevents a 50,000-row upload from blocking the API or eating all RAM. |
 | **Concurrent Sending** | `asyncio` + `Semaphore` + `AsyncTokenBucket` ([app/workers/sender.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/workers/sender.py)) | Sends batches of messages concurrently while respecting per-second speed limits. | Sending is waiting on networks (I/O-bound); `asyncio` handles many waits at once cheaply. |
 | **Heavy Analytics** | `multiprocessing.ProcessPoolExecutor` ([app/workers/analytics.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/workers/analytics.py)) | Spawns separate Python OS processes for big calculations. | Python's **GIL** (a lock that lets only one thread run Python math at a time) slows threads on CPU work; processes bypass the GIL. |
 | **A/B Statistics** | `math.sqrt` + `math.erfc` ([app/services/analytics.py](file:///c:/Users/bhavi/revanth/Marketing_backend_api/app/services/analytics.py)) | Runs a two-proportion z-test to check if an A/B winner is real or luck. | Built-in math avoids false winners on tiny sample sizes. |
-| **Testing** | `unittest` + `urllib` ([tests/](file:///c:/Users/bhavi/revanth/Marketing_backend_api/tests)) | Spins up fresh temporary databases and live test servers. | Every test starts from an empty DB so tests never interfere with each other. |
+| **Testing** | `pytest` + `unittest` + `urllib` ([tests/](file:///c:/Users/bhavi/revanth/Marketing_backend_api/tests)) | Spins up fresh temporary databases and live Uvicorn test servers. | Every test starts from an empty DB so tests never interfere with each other. |
 
 ---
 

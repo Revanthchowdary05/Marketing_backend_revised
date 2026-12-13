@@ -17,6 +17,17 @@ from app.core.logging import setup_logging
 from app.factory import build_app
 
 
+class HeaderMap(dict[str, str]):
+    """Case-insensitive HTTP response header dictionary."""
+
+    def get(self, key: str, default: str | None = None) -> str | None:  # type: ignore[override]
+        low = key.lower()
+        for k, v in self.items():
+            if k.lower() == low:
+                return v
+        return default
+
+
 class ApiTestCase(unittest.TestCase):
     def setUp(self) -> None:
         setup_logging("WARNING")
@@ -51,6 +62,7 @@ class ApiTestCase(unittest.TestCase):
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
+        self.httpd.wait_ready()
 
     def tearDown(self) -> None:
         self.httpd.shutdown()
@@ -86,12 +98,12 @@ class ApiTestCase(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=30) as response:
                 payload = response.read()
                 parsed = json.loads(payload) if payload and "json" in response.headers.get("Content-Type", "") else payload
-                return response.status, parsed, dict(response.headers)
+                return response.status, parsed, HeaderMap(response.headers)
         except urllib.error.HTTPError as exc:
             payload = exc.read()
             content_type_header = exc.headers.get("Content-Type", "")
             parsed = json.loads(payload) if payload and "json" in content_type_header else payload
-            return exc.status, parsed, dict(exc.headers)
+            return exc.status, parsed, HeaderMap(exc.headers)
 
     def register_and_login(
         self,

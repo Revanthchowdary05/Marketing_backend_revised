@@ -1,10 +1,10 @@
 # Marketing Operations Backend
 
-API-only marketing operations backend built strictly with the **Python 3.11 standard library** and **SQLite (WAL mode)**. No external runtime dependencies are required.
+API-only marketing operations backend built with **FastAPI**, **Pydantic v2**, **Uvicorn**, and **SQLite (WAL mode)**.
 
 ## Architecture Overview
 
-- **API process (`app/server.py`)**: `http.server.ThreadingHTTPServer` + regex `Router`, dataclass/validator input validation, HMAC-signed access tokens, scrypt password hashing, SHA-256 API keys, per-IP token-bucket auth rate limiting, and layered `api -> services -> repositories` separation.
+- **API process (`app/server.py`)**: **FastAPI** + **Uvicorn** (`uvicorn app.server:app`), Pydantic v2 request schemas (`app/schemas/api_models.py`), built-in Swagger UI (`/docs`) & ReDoc (`/redoc`), `Depends(require_role(...))` RBAC, HMAC-signed access tokens, scrypt password hashing, SHA-256 API keys, per-IP token-bucket auth rate limiting, and layered `api -> services -> repositories` separation.
 - **Worker process (`app/workers/run.py`)**: Dedicated background process running:
   - Periodic **Scheduler** (due campaign promotion, stale-lock crash recovery, campaign completion, idempotent overdue task alerts, domain event dispatch, resumable sequence advancement, worker heartbeat).
   - Async **SendEngine** (`asyncio` + `asyncio.Semaphore` concurrency limit + per-channel `AsyncTokenBucket` rate limit + `loop.run_in_executor` for blocking SQLite calls).
@@ -22,9 +22,10 @@ API-only marketing operations backend built strictly with the **Python 3.11 stan
 
 ## Setup & Running
 
-Copy `.env.example` to `.env` (or use environment variables directly):
+Install dependencies and copy `.env.example` to `.env`:
 
 ```powershell
+pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
@@ -32,7 +33,10 @@ Start the API server (migrations in `migrations/` apply automatically on startup
 
 ```powershell
 python -m app.server
+# or: python -m uvicorn app.server:app --host 127.0.0.1 --port 8000
 ```
+
+Open interactive **Swagger UI** at `http://127.0.0.1:8000/docs` (or ReDoc at `http://127.0.0.1:8000/redoc`).
 
 Start the background worker process in a second terminal:
 
@@ -48,10 +52,10 @@ Seed sample customers:
 python scripts/seed.py --customers 1000
 ```
 
-Run the full `unittest` suite:
+Run the full test suite (`pytest` or `unittest`):
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m pytest -v
 ```
 
 Run acceptance gates and benchmarks:

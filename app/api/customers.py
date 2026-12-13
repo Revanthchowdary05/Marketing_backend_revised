@@ -1,76 +1,113 @@
-"""HTTP adapters. They parse the request, call a service, and shape the response."""
+"""Customer CRUD, tags, consents, and keyset pagination FastAPI routes."""
 
 from __future__ import annotations
 
-from app.core.http import Request, Response, Router
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_customers_service, require_role
+from app.schemas.api_models import (
+    ConsentUpdateRequest,
+    CustomerCreateRequest,
+    CustomerUpdateRequest,
+    TagAddRequest,
+)
 from app.services.customers import CustomerService
 
 
-def _limit(request: Request) -> int:
-    raw = request.query_one("limit", "50")
-    try:
-        return int(raw or "50")
-    except ValueError:
-        from app.core.errors import APIError
+def build_customer_router() -> APIRouter:
+    router = APIRouter(prefix="/customers", tags=["customers"])
 
-        raise APIError(400, "bad_request", "limit must be an integer") from None
+    @router.post("", status_code=201)
+    def create_customer(
+        payload: CustomerCreateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.create(payload.model_dump(), actor_id=user["id"])
 
-
-def register_customer_routes(router: Router, customers: CustomerService, *, auth: bool = False) -> None:
-    def create_customer(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(status=201, body=customers.create(request.json_body(), actor))
-
-    def list_customers(request: Request) -> Response:
-        return Response(
-            body=customers.list_customers(
-                limit=_limit(request),
-                sort=request.query_one("sort", "created_at") or "created_at",
-                direction=request.query_one("direction", "desc") or "desc",
-                cursor=request.query_one("cursor"),
-                email=request.query_one("email"),
-                q=request.query_one("q"),
-                tag=request.query_one("tag"),
-                created_after=request.query_one("created_after"),
-                created_before=request.query_one("created_before"),
-                consent_channel=request.query_one("consent_channel"),
-                consent_status=request.query_one("consent_status"),
-            )
+    @router.get("")
+    def list_customers(
+        limit: int = Query(default=50),
+        sort: str = Query(default="created_at"),
+        direction: str = Query(default="desc"),
+        cursor: str | None = Query(default=None),
+        email: str | None = Query(default=None),
+        q: str | None = Query(default=None),
+        tag: str | None = Query(default=None),
+        created_after: str | None = Query(default=None),
+        created_before: str | None = Query(default=None),
+        consent_channel: str | None = Query(default=None),
+        consent_status: str | None = Query(default=None),
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.list_customers(
+            limit=limit,
+            sort=sort,
+            direction=direction,
+            cursor=cursor,
+            email=email,
+            q=q,
+            tag=tag,
+            created_after=created_after,
+            created_before=created_before,
+            consent_channel=consent_channel,
+            consent_status=consent_status,
         )
 
-    def get_customer(request: Request) -> Response:
-        return Response(body=customers.get(request.path_params["customer_id"]))
+    @router.get("/{customer_id}")
+    def get_customer(
+        customer_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.get(customer_id)
 
-    def update_customer(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(body=customers.update(request.path_params["customer_id"], request.json_body(), actor))
+    @router.patch("/{customer_id}")
+    def update_customer(
+        customer_id: str,
+        payload: CustomerUpdateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.update(customer_id, payload.model_dump(exclude_unset=True), actor_id=user["id"])
 
-    def delete_customer(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(body=customers.delete(request.path_params["customer_id"], actor))
+    @router.delete("/{customer_id}")
+    def delete_customer(
+        customer_id: str,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.delete(customer_id, actor_id=user["id"])
 
-    def add_tag(request: Request) -> Response:
-        return Response(body=customers.add_tag(request.path_params["customer_id"], request.json_body()))
+    @router.post("/{customer_id}/tags")
+    def add_tag(
+        customer_id: str,
+        payload: TagAddRequest,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.add_tag(customer_id, payload.model_dump())
 
-    def remove_tag(request: Request) -> Response:
-        return Response(body=customers.remove_tag(request.path_params["customer_id"], request.path_params["name"]))
+    @router.delete("/{customer_id}/tags/{name}")
+    def remove_tag(
+        customer_id: str,
+        name: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.remove_tag(customer_id, name)
 
-    def set_consent(request: Request) -> Response:
-        return Response(
-            body=customers.set_consent(
-                request.path_params["customer_id"],
-                request.path_params["channel"],
-                request.json_body(),
-            )
-        )
+    @router.put("/{customer_id}/consents/{channel}")
+    def set_consent(
+        customer_id: str,
+        channel: str,
+        payload: ConsentUpdateRequest,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        customers: CustomerService = Depends(get_customers_service),
+    ) -> dict[str, Any]:
+        return customers.set_consent(customer_id, channel, payload.model_dump())
 
-    reader = ("admin", "manager", "marketer", "viewer") if auth else None
-    writer = ("admin", "manager", "marketer") if auth else None
-    router.add("POST", "/customers", create_customer, auth=auth, roles=writer)
-    router.add("GET", "/customers", list_customers, auth=auth, roles=reader)
-    router.add("GET", "/customers/{customer_id}", get_customer, auth=auth, roles=reader)
-    router.add("PATCH", "/customers/{customer_id}", update_customer, auth=auth, roles=writer)
-    router.add("DELETE", "/customers/{customer_id}", delete_customer, auth=auth, roles=writer)
-    router.add("POST", "/customers/{customer_id}/tags", add_tag, auth=auth, roles=writer)
-    router.add("DELETE", "/customers/{customer_id}/tags/{name}", remove_tag, auth=auth, roles=writer)
-    router.add("PUT", "/customers/{customer_id}/consents/{channel}", set_consent, auth=auth, roles=writer)
+    return router

@@ -58,6 +58,7 @@ def main() -> None:
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
+    httpd.wait_ready()
     reg_req = urllib.request.Request(
         f"http://127.0.0.1:{port}/auth/register",
         data=json.dumps({"email": "gate@example.com", "password": "gate-password-123", "role": "admin"}).encode("utf-8"),

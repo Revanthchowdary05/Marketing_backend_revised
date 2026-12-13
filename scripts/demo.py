@@ -81,6 +81,7 @@ def main() -> None:
     port = httpd.server_address[1]
     base_url = f"http://127.0.0.1:{port}"
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    httpd.wait_ready()
 
     try:
         # 1. Register and log in as admin, create a viewer, and show a rejected write

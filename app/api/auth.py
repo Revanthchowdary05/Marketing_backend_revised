@@ -1,90 +1,139 @@
-"""Auth, user management, API keys, and audit log routes."""
+"""Auth, user management, API keys, and audit log FastAPI routes."""
 
 from __future__ import annotations
 
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query, Request
+
+from app.api.deps import (
+    ADMIN_ROLES,
+    ALL_ROLES,
+    MANAGER_ROLES,
+    WRITER_ROLES,
+    get_auth_service,
+    get_optional_user,
+    require_role,
+)
 from app.core.config import Settings
-from app.core.errors import APIError
-from app.core.http import Request, Response, Router
 from app.core.ratelimit import TokenBucketLimiter
+from app.schemas.api_models import (
+    ApiKeyCreateRequest,
+    LoginRequest,
+    RefreshRequest,
+    RegisterRequest,
+    RoleUpdateRequest,
+)
 from app.services.auth import AuthService
 
-ALL_ROLES = ("admin", "manager", "marketer", "viewer")
-WRITER_ROLES = ("admin", "manager", "marketer")
-MANAGER_ROLES = ("admin", "manager")
-ADMIN_ROLES = ("admin",)
 
-
-def register_auth_routes(router: Router, auth_service: AuthService, settings: Settings) -> None:
+def build_auth_router(settings: Settings) -> APIRouter:
+    router = APIRouter(tags=["auth"])
     limiter = TokenBucketLimiter(
         rate_per_second=max(settings.login_rate_per_minute / 60.0, 0.01),
         capacity=float(max(settings.login_rate_per_minute, 1)),
     )
 
-    def register(request: Request) -> Response:
-        limiter.check(f"register:{request.client_ip}")
-        actor = auth_service.authenticate_headers(request.headers)
-        return Response(status=201, body=auth_service.register(request.json_body(), actor=actor))
+    @router.post("/auth/register", status_code=201)
+    def register(
+        request: Request,
+        payload: RegisterRequest,
+        actor: dict[str, Any] | None = Depends(get_optional_user),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        ip = request.client.host if request.client else "127.0.0.1"
+        limiter.check(f"register:{ip}")
+        return auth_service.register(payload.model_dump(exclude_none=True), actor=actor)
 
-    def login(request: Request) -> Response:
-        limiter.check(f"login:{request.client_ip}")
-        return Response(body=auth_service.login(request.json_body()))
+    @router.post("/auth/login")
+    def login(
+        request: Request,
+        payload: LoginRequest,
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        ip = request.client.host if request.client else "127.0.0.1"
+        limiter.check(f"login:{ip}")
+        return auth_service.login(payload.model_dump())
 
-    def refresh(request: Request) -> Response:
-        return Response(body=auth_service.refresh(request.json_body()))
+    @router.post("/auth/refresh")
+    def refresh(
+        payload: RefreshRequest,
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.refresh(payload.model_dump())
 
-    def logout(request: Request) -> Response:
-        return Response(body=auth_service.logout(request.json_body()))
+    @router.post("/auth/logout")
+    def logout(
+        payload: RefreshRequest,
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.logout(payload.model_dump())
 
-    def me(request: Request) -> Response:
-        assert request.user is not None
-        return Response(body=request.user)
+    @router.get("/auth/me")
+    def me(user: dict[str, Any] = Depends(require_role(*ALL_ROLES))) -> dict[str, Any]:
+        return user
 
-    def create_user(request: Request) -> Response:
-        return Response(status=201, body=auth_service.create_user(request.json_body()))
+    @router.post("/users", status_code=201, tags=["users"])
+    def create_user(
+        payload: RegisterRequest,
+        _user: dict[str, Any] = Depends(require_role(*ADMIN_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.create_user(payload.model_dump(exclude_none=True))
 
-    def list_users(_request: Request) -> Response:
-        return Response(body={"data": auth_service.list_users()})
+    @router.get("/users", tags=["users"])
+    def list_users(
+        _user: dict[str, Any] = Depends(require_role(*MANAGER_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return {"data": auth_service.list_users()}
 
-    def update_user_role(request: Request) -> Response:
-        return Response(body=auth_service.update_user_role(request.path_params["user_id"], request.json_body()))
+    @router.patch("/users/{user_id}/role", tags=["users"])
+    def update_user_role(
+        user_id: str,
+        payload: RoleUpdateRequest,
+        _user: dict[str, Any] = Depends(require_role(*ADMIN_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.update_user_role(user_id, payload.model_dump())
 
-    def create_api_key(request: Request) -> Response:
-        assert request.user is not None
-        return Response(status=201, body=auth_service.create_api_key(request.user["id"], request.json_body()))
+    @router.post("/api-keys", status_code=201, tags=["api-keys"])
+    def create_api_key(
+        payload: ApiKeyCreateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.create_api_key(user["id"], payload.model_dump())
 
-    def list_api_keys(request: Request) -> Response:
-        assert request.user is not None
-        return Response(body={"data": auth_service.list_api_keys(request.user["id"])})
+    @router.get("/api-keys", tags=["api-keys"])
+    def list_api_keys(
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return {"data": auth_service.list_api_keys(user["id"])}
 
-    def revoke_api_key(request: Request) -> Response:
-        assert request.user is not None
-        return Response(body=auth_service.revoke_api_key(request.path_params["key_id"], request.user))
+    @router.delete("/api-keys/{key_id}", tags=["api-keys"])
+    def revoke_api_key(
+        key_id: str,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return auth_service.revoke_api_key(key_id, user)
 
-    def list_audit_logs(request: Request) -> Response:
-        raw_limit = request.query_one("limit", "50") or "50"
-        try:
-            limit = int(raw_limit)
-        except ValueError:
-            raise APIError(400, "bad_request", "limit must be an integer") from None
-        return Response(
-            body={
-                "data": auth_service.list_audit_logs(
-                    limit=limit,
-                    target_type=request.query_one("target_type"),
-                    target_id=request.query_one("target_id"),
-                )
-            }
-        )
+    @router.get("/audit-logs", tags=["audit-logs"])
+    def list_audit_logs(
+        limit: int = Query(default=50),
+        target_type: str | None = Query(default=None),
+        target_id: str | None = Query(default=None),
+        _user: dict[str, Any] = Depends(require_role(*MANAGER_ROLES)),
+        auth_service: AuthService = Depends(get_auth_service),
+    ) -> dict[str, Any]:
+        return {
+            "data": auth_service.list_audit_logs(
+                limit=limit,
+                target_type=target_type,
+                target_id=target_id,
+            )
+        }
 
-    router.add("POST", "/auth/register", register, auth=False)
-    router.add("POST", "/auth/login", login, auth=False)
-    router.add("POST", "/auth/refresh", refresh, auth=False)
-    router.add("POST", "/auth/logout", logout, auth=False)
-    router.add("GET", "/auth/me", me, auth=True, roles=ALL_ROLES)
-    router.add("POST", "/users", create_user, auth=True, roles=ADMIN_ROLES)
-    router.add("GET", "/users", list_users, auth=True, roles=MANAGER_ROLES)
-    router.add("PATCH", "/users/{user_id}/role", update_user_role, auth=True, roles=ADMIN_ROLES)
-    router.add("POST", "/api-keys", create_api_key, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/api-keys", list_api_keys, auth=True, roles=WRITER_ROLES)
-    router.add("DELETE", "/api-keys/{key_id}", revoke_api_key, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/audit-logs", list_audit_logs, auth=True, roles=MANAGER_ROLES)
+    return router

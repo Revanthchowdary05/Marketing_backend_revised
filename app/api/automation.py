@@ -1,37 +1,65 @@
-"""Automation sequences and domain event HTTP routes."""
+"""Automation sequences and domain event FastAPI routes."""
 
 from __future__ import annotations
 
-from app.api.auth import ALL_ROLES, WRITER_ROLES
-from app.core.http import Request, Response, Router
-from app.schemas.validators import require_str
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_automation_service, require_role
+from app.schemas.api_models import DomainEventRequest, SequenceCreateRequest, SequenceEnrollRequest
 from app.services.automation import AutomationService
 
 
-def register_automation_routes(router: Router, automation: AutomationService) -> None:
-    def create_sequence(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(status=201, body=automation.create_sequence(request.json_body(), actor_id=actor))
+def build_automation_router() -> APIRouter:
+    router = APIRouter(tags=["sequences"])
 
-    def list_sequences(_request: Request) -> Response:
-        return Response(body={"data": automation.list_sequences()})
+    @router.post("/sequences", status_code=201)
+    def create_sequence(
+        payload: SequenceCreateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return automation.create_sequence(payload.model_dump(), actor_id=user["id"])
 
-    def get_sequence(request: Request) -> Response:
-        return Response(body=automation.get_sequence(request.path_params["sequence_id"]))
+    @router.get("/sequences")
+    def list_sequences(
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return {"data": automation.list_sequences()}
 
-    def enroll_customer(request: Request) -> Response:
-        customer_id = require_str(request.json_body(), "customer_id", max_len=64)
-        return Response(status=201, body=automation.enroll(request.path_params["sequence_id"], customer_id))
+    @router.get("/sequences/{sequence_id}")
+    def get_sequence(
+        sequence_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return automation.get_sequence(sequence_id)
 
-    def emit_event(request: Request) -> Response:
-        return Response(status=202, body=automation.emit_event(request.json_body()))
+    @router.post("/sequences/{sequence_id}/enroll", status_code=201)
+    def enroll_customer(
+        sequence_id: str,
+        payload: SequenceEnrollRequest,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return automation.enroll(sequence_id, payload.customer_id)
 
-    def list_events(request: Request) -> Response:
-        return Response(body={"data": automation.list_events(status=request.query_one("status"))})
+    @router.post("/events", status_code=202, tags=["events"])
+    def emit_event(
+        payload: DomainEventRequest,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return automation.emit_event(payload.model_dump())
 
-    router.add("POST", "/sequences", create_sequence, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/sequences", list_sequences, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/sequences/{sequence_id}", get_sequence, auth=True, roles=ALL_ROLES)
-    router.add("POST", "/sequences/{sequence_id}/enroll", enroll_customer, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/events", emit_event, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/events", list_events, auth=True, roles=ALL_ROLES)
+    @router.get("/events", tags=["events"])
+    def list_events(
+        status: str | None = Query(default=None),
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        automation: AutomationService = Depends(get_automation_service),
+    ) -> dict[str, Any]:
+        return {"data": automation.list_events(status=status)}
+
+    return router

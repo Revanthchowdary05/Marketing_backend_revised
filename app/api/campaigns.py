@@ -1,59 +1,101 @@
-"""Campaign CRUD, launch, pause, resume, cancel, clone, and snapshot audience routes."""
+"""Campaign CRUD, launch, pause, resume, cancel, clone, and audience FastAPI routes."""
 
 from __future__ import annotations
 
-from app.api.auth import ALL_ROLES, WRITER_ROLES
-from app.core.errors import APIError
-from app.core.http import Request, Response, Router
+from typing import Any
+
+from fastapi import APIRouter, Body, Depends, Query
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_campaigns_service, require_role
+from app.schemas.api_models import CampaignCreateRequest, CampaignLaunchRequest, CampaignUpdateRequest
 from app.services.campaigns import CampaignService
 
 
-def register_campaign_routes(router: Router, campaigns: CampaignService) -> None:
-    def create_campaign(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(status=201, body=campaigns.create(request.json_body(), actor_id=actor))
+def build_campaign_router() -> APIRouter:
+    router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 
-    def list_campaigns(request: Request) -> Response:
-        return Response(body={"data": campaigns.list_campaigns(status=request.query_one("status"))})
+    @router.post("", status_code=201)
+    def create_campaign(
+        payload: CampaignCreateRequest,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.create(payload.model_dump(exclude_none=True), actor_id=user["id"])
 
-    def get_campaign(request: Request) -> Response:
-        return Response(body=campaigns.get(request.path_params["campaign_id"]))
+    @router.get("")
+    def list_campaigns(
+        status: str | None = Query(default=None),
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return {"data": campaigns.list_campaigns(status=status)}
 
-    def update_campaign(request: Request) -> Response:
-        return Response(body=campaigns.update(request.path_params["campaign_id"], request.json_body()))
+    @router.get("/{campaign_id}")
+    def get_campaign(
+        campaign_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.get(campaign_id)
 
-    def launch_campaign(request: Request) -> Response:
-        body = request.json_body() if request.body else {}
-        return Response(body=campaigns.launch(request.path_params["campaign_id"], body))
+    @router.patch("/{campaign_id}")
+    def update_campaign(
+        campaign_id: str,
+        payload: CampaignUpdateRequest,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.update(campaign_id, payload.model_dump(exclude_unset=True))
 
-    def pause_campaign(request: Request) -> Response:
-        return Response(body=campaigns.transition(request.path_params["campaign_id"], "paused"))
+    @router.post("/{campaign_id}/launch")
+    def launch_campaign(
+        campaign_id: str,
+        payload: CampaignLaunchRequest | None = Body(default=None),
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        data = payload.model_dump(exclude_none=True) if payload is not None else {}
+        return campaigns.launch(campaign_id, data)
 
-    def resume_campaign(request: Request) -> Response:
-        return Response(body=campaigns.transition(request.path_params["campaign_id"], "running"))
+    @router.post("/{campaign_id}/pause")
+    def pause_campaign(
+        campaign_id: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.transition(campaign_id, "paused")
 
-    def cancel_campaign(request: Request) -> Response:
-        return Response(body=campaigns.transition(request.path_params["campaign_id"], "cancelled"))
+    @router.post("/{campaign_id}/resume")
+    def resume_campaign(
+        campaign_id: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.transition(campaign_id, "running")
 
-    def clone_campaign(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
-        return Response(status=201, body=campaigns.clone(request.path_params["campaign_id"], actor_id=actor))
+    @router.post("/{campaign_id}/cancel")
+    def cancel_campaign(
+        campaign_id: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.transition(campaign_id, "cancelled")
 
-    def get_audience(request: Request) -> Response:
-        raw_limit = request.query_one("limit", "100") or "100"
-        try:
-            limit = int(raw_limit)
-        except ValueError:
-            raise APIError(400, "bad_request", "limit must be an integer") from None
-        return Response(body={"data": campaigns.list_audience(request.path_params["campaign_id"], limit=limit)})
+    @router.post("/{campaign_id}/clone", status_code=201)
+    def clone_campaign(
+        campaign_id: str,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return campaigns.clone(campaign_id, actor_id=user["id"])
 
-    router.add("POST", "/campaigns", create_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/campaigns", list_campaigns, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/campaigns/{campaign_id}", get_campaign, auth=True, roles=ALL_ROLES)
-    router.add("PATCH", "/campaigns/{campaign_id}", update_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/campaigns/{campaign_id}/launch", launch_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/campaigns/{campaign_id}/pause", pause_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/campaigns/{campaign_id}/resume", resume_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/campaigns/{campaign_id}/cancel", cancel_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/campaigns/{campaign_id}/clone", clone_campaign, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/campaigns/{campaign_id}/audience", get_audience, auth=True, roles=ALL_ROLES)
+    @router.get("/{campaign_id}/audience")
+    def get_audience(
+        campaign_id: str,
+        limit: int = Query(default=100),
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        campaigns: CampaignService = Depends(get_campaigns_service),
+    ) -> dict[str, Any]:
+        return {"data": campaigns.list_audience(campaign_id, limit=limit)}
+
+    return router

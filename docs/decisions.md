@@ -81,6 +81,14 @@
 - **Alternatives:** Computing heavy aggregations inline on API threads or returning raw A/B rate comparisons without statistical testing.
 - **Trade-off:** Child process spawn/connection setup adds fixed overhead per report job, in exchange for isolated GIL-free execution and steady API tail latency.
 
+## 11. Upgrading HTTP & Validation Layer to FastAPI + Pydantic + Uvicorn
+
+- **Context:** After verifying `pip` works in the environment, the user confirmed third-party `pip` packages (specifically FastAPI) are allowed, matching the original brief's FastAPI + Pydantic + `pytest` stack.
+- **Choice:** Swapped `app/core/http.py`, `app/factory.py`, `app/server.py`, and `app/api/*` to **FastAPI**, **Pydantic v2** (`app/schemas/api_models.py`), and **Uvicorn**, using `Depends(require_role(...))` in `app/api/deps.py` and FastAPI's built-in Swagger UI (`/docs`) and ReDoc (`/redoc`). Kept all `app/services/`, `app/repositories/`, `migrations/`, and `app/workers/` unchanged.
+- **Alternatives:** Rewriting services or continuing with `ThreadingHTTPServer`.
+- **Trade-off:** Introduces `fastapi`, `uvicorn`, `pydantic`, `httpx`, and `pytest` in `requirements.txt`, while proving our 3-layer separation allowed swapping the web framework cleanly without touching business logic or SQL.
+
+
 
 
 

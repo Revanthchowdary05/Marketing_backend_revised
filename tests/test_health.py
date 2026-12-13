@@ -50,7 +50,7 @@ class HealthTests(ApiTestCase):
         assert isinstance(body, dict)
         self.assertIn("/health", body["paths"])
         self.assertIn("/customers", body["paths"])
-        self.assertIn("BearerAuth", body["components"]["securitySchemes"])
+        self.assertIn("HTTPBearer", body["components"]["securitySchemes"])
         status, raw, headers = self.request("GET", "/docs")
         self.assertEqual(status, 200)
         assert isinstance(raw, bytes)

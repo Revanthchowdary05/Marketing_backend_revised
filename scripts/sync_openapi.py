@@ -39,7 +39,7 @@ def main() -> None:
             root_dir=str(ROOT),
         )
         app, _db = build_app(settings)
-        spec = build_openapi(app.router)
+        spec = build_openapi(app)
     out = ROOT / "docs" / "openapi.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")

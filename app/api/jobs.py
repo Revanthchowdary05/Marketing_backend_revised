@@ -1,44 +1,66 @@
-"""Bulk CSV import job HTTP routes."""
+"""Bulk CSV import job FastAPI routes."""
 
 from __future__ import annotations
 
-from app.api.auth import ALL_ROLES, WRITER_ROLES
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_jobs_service, require_role
 from app.core.errors import APIError
-from app.core.http import Request, Response, Router
 from app.services.jobs import JobService
 
 
-def register_job_routes(router: Router, jobs: JobService) -> None:
-    def start_import(request: Request) -> Response:
-        actor = request.user["id"] if request.user else None
+def build_job_router() -> APIRouter:
+    router = APIRouter(tags=["jobs"])
+
+    @router.post("/customers/import", status_code=202, tags=["customers"])
+    async def start_import(
+        request: Request,
+        user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        jobs: JobService = Depends(get_jobs_service),
+    ) -> dict[str, Any]:
+        raw_bytes = await request.body()
         content_type = request.headers.get("content-type", "").lower()
         if "application/json" in content_type:
-            data = request.json_body()
-            raw_csv = data.get("csv")
-            if not isinstance(raw_csv, str):
+            try:
+                data = json.loads(raw_bytes.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise APIError(400, "bad_request", "Request body is not valid JSON") from exc
+            if not isinstance(data, dict) or not isinstance(data.get("csv"), str):
                 raise APIError(422, "validation_error", "csv field must be a string")
-            csv_bytes = raw_csv.encode("utf-8")
+            csv_bytes = data["csv"].encode("utf-8")
         else:
-            csv_bytes = request.body
-        return Response(status=202, body=jobs.start_csv_import(csv_bytes, actor_id=actor))
+            csv_bytes = raw_bytes
+        return jobs.start_csv_import(csv_bytes, actor_id=user["id"])
 
-    def list_imports(_request: Request) -> Response:
-        return Response(body={"data": jobs.list_import_jobs()})
+    @router.get("/jobs/imports")
+    def list_imports(
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        jobs: JobService = Depends(get_jobs_service),
+    ) -> dict[str, Any]:
+        return {"data": jobs.list_import_jobs()}
 
-    def get_import(request: Request) -> Response:
-        return Response(body=jobs.get_import_job(request.path_params["job_id"]))
+    @router.get("/jobs/imports/{job_id}")
+    def get_import(
+        job_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        jobs: JobService = Depends(get_jobs_service),
+    ) -> dict[str, Any]:
+        return jobs.get_import_job(job_id)
 
-    def download_errors(request: Request) -> Response:
-        job_id = request.path_params["job_id"]
+    @router.get("/jobs/imports/{job_id}/errors")
+    def download_errors(
+        job_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        jobs: JobService = Depends(get_jobs_service),
+    ) -> Response:
         raw = jobs.read_error_report(job_id)
         return Response(
-            status=200,
-            raw=raw,
-            content_type="text/csv; charset=utf-8",
+            content=raw,
+            media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="import-{job_id}-errors.csv"'},
         )
 
-    router.add("POST", "/customers/import", start_import, auth=True, roles=WRITER_ROLES)
-    router.add("GET", "/jobs/imports", list_imports, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/jobs/imports/{job_id}", get_import, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/jobs/imports/{job_id}/errors", download_errors, auth=True, roles=ALL_ROLES)
+    return router

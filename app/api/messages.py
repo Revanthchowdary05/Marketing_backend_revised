@@ -1,41 +1,58 @@
-"""Message inspection, retry, and cancel HTTP routes."""
+"""Message inspection, retry, and cancel FastAPI routes."""
 
 from __future__ import annotations
 
-from app.api.auth import ALL_ROLES, WRITER_ROLES
-from app.core.errors import APIError
-from app.core.http import Request, Response, Router
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import ALL_ROLES, WRITER_ROLES, get_messages_service, require_role
 from app.services.messages import MessageService
 
 
-def register_message_routes(router: Router, messages: MessageService) -> None:
-    def list_messages(request: Request) -> Response:
-        raw_limit = request.query_one("limit", "50") or "50"
-        try:
-            limit = int(raw_limit)
-        except ValueError:
-            raise APIError(400, "bad_request", "limit must be an integer") from None
-        return Response(
-            body={
-                "data": messages.list_messages(
-                    campaign_id=request.query_one("campaign_id"),
-                    status=request.query_one("status"),
-                    channel=request.query_one("channel"),
-                    limit=limit,
-                )
-            }
-        )
+def build_message_router() -> APIRouter:
+    router = APIRouter(prefix="/messages", tags=["messages"])
 
-    def get_message(request: Request) -> Response:
-        return Response(body=messages.get(request.path_params["message_id"]))
+    @router.get("")
+    def list_messages(
+        campaign_id: str | None = Query(default=None),
+        status: str | None = Query(default=None),
+        channel: str | None = Query(default=None),
+        limit: int = Query(default=50),
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        messages: MessageService = Depends(get_messages_service),
+    ) -> dict[str, Any]:
+        return {
+            "data": messages.list_messages(
+                campaign_id=campaign_id,
+                status=status,
+                channel=channel,
+                limit=limit,
+            )
+        }
 
-    def retry_message(request: Request) -> Response:
-        return Response(body=messages.retry(request.path_params["message_id"]))
+    @router.get("/{message_id}")
+    def get_message(
+        message_id: str,
+        _user: dict[str, Any] = Depends(require_role(*ALL_ROLES)),
+        messages: MessageService = Depends(get_messages_service),
+    ) -> dict[str, Any]:
+        return messages.get(message_id)
 
-    def cancel_message(request: Request) -> Response:
-        return Response(body=messages.cancel(request.path_params["message_id"]))
+    @router.post("/{message_id}/retry")
+    def retry_message(
+        message_id: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        messages: MessageService = Depends(get_messages_service),
+    ) -> dict[str, Any]:
+        return messages.retry(message_id)
 
-    router.add("GET", "/messages", list_messages, auth=True, roles=ALL_ROLES)
-    router.add("GET", "/messages/{message_id}", get_message, auth=True, roles=ALL_ROLES)
-    router.add("POST", "/messages/{message_id}/retry", retry_message, auth=True, roles=WRITER_ROLES)
-    router.add("POST", "/messages/{message_id}/cancel", cancel_message, auth=True, roles=WRITER_ROLES)
+    @router.post("/{message_id}/cancel")
+    def cancel_message(
+        message_id: str,
+        _user: dict[str, Any] = Depends(require_role(*WRITER_ROLES)),
+        messages: MessageService = Depends(get_messages_service),
+    ) -> dict[str, Any]:
+        return messages.cancel(message_id)
+
+    return router
